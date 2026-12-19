@@ -302,6 +302,8 @@ Object.assign(World.prototype, {
     const stash = this.economy.at(den.at);
     for (const good of Object.keys(stash)) this.economy.move(stash, attacker.hold, good, stash[good]);
     this.hideouts = this.hideouts.filter(h => h !== den);
+    const yoursToo = attacker.mine || attacker === this.hero;
+    if (victim.gang !== RIVAL && yoursToo) this.gain('you', attacker === this.hero ? 6 : 3, `the ${victim.gang} were wiped out`, den.at);
     if (victim.gang === RIVAL) {
       // The hideout is cleared and what was found there is talked about: worst of all when it was your doing.
       const yours = attacker.mine || attacker === this.hero;

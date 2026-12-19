@@ -110,10 +110,10 @@ Object.assign(World.prototype, {
       this.helped = this.helped || new Map();
       if (n > 0 && u.type !== 'smuggler' && this.stir(town, good) > 0 && this.helped.get(town.at.join(',')) !== this.turn) {
         this.helped.set(town.at.join(','), this.turn);
-        this.gain('you', 3, `you supplied ${this.nameOf(town.at)} in its need`, town.at);
+        this.gain('you', 5, `you supplied ${this.nameOf(town.at)} in its need`, town.at);
       }
     }
-    if (earned > 0 && u.type !== 'smuggler') this.gain('you', .5, 'trade', town.at); // Honest trade earns a good name, slowly.
+    if (earned > 0 && u.type !== 'smuggler') this.gain('you', 1.2, 'trade', town.at); // Honest trade earns a good name.
     return earned;
   },
   unload(u) {

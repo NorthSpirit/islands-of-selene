@@ -33,7 +33,8 @@ const CIVIL = ['boat', 'fishing boat', 'whaler', 'great ship', 'guard ship', 'es
         this.wrecks.splice(this.wrecks.indexOf(w), 1);
         const label = `the wreck of ${/^[aeiou]/.test(w.type) ? 'an' : 'a'} ${w.type}`;
         if (w.survivors) {
-          this.gain('you', 3, `you pulled ${w.survivors} sailors from ${label}`, w.at);
+          // A hero at the oars is a story the towns repeat.
+          this.gain('you', crew === this.hero ? 8 : 3, `you pulled ${w.survivors} sailors from ${label}`, w.at);
           this.note(`Saved ${w.survivors} sailors from ${label}: the towns will remember.`);
           crew.goal = `rescued ${w.survivors} sailors`;
         } else {

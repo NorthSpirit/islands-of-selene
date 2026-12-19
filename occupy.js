@@ -13,7 +13,7 @@ const SEIZE = {
 
 (() => {
   const members = World.prototype.members, band = World.prototype.band, bandit = World.prototype.bandit;
-  const gangBusiness = World.prototype.gangBusiness, goodsAt = World.prototype.goodsAt, fish = World.prototype.fish;
+  const repOnKill = World.prototype.repOnKill, gangBusiness = World.prototype.gangBusiness, goodsAt = World.prototype.goodsAt, fish = World.prototype.fish;
   const key = p => p.join(',');
   Object.assign(World.prototype, {
     occ() {
@@ -106,6 +106,11 @@ const SEIZE = {
         }
       }
       return bandit.call(this, u);
+    },
+    // Driving a garrison off a post is a small public deed, and the hero's counts for more.
+    repOnKill(victim, attacker) {
+      repOnKill.call(this, victim, attacker);
+      if (victim.garrison && attacker === this.hero) this.gain('you', 2, 'your hero drove the bandits from a post', victim.pos);
     },
     gangBusiness() {
       for (const den of this.hideouts) if (den.seizeCool > 0) den.seizeCool--;

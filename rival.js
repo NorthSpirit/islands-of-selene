@@ -180,7 +180,9 @@ Object.assign(World.prototype, {
     for (const t of this.towns) {
       const w = !home ? 1 : t === home ? 1 : Math.max(.1, .5 - this.distance(t.at, home.at) / 60);
       const r = this.townRep.get(t.at.join(','));
-      r[who] = Math.max(0, Math.min(100, r[who] + n * w));
+      // A town you are losing notices the effort more.
+      const hearing = who === 'you' && n > 0 && r.you < r.rival ? 1.4 : 1;
+      r[who] = Math.max(0, Math.min(100, r[who] + n * w * hearing));
     }
     this.refreshRep();
     if (Math.abs(n) >= 1) this.repLog.push({ turn: this.turn, text: `${who === 'you' ? 'You' : 'Ember House'} ${n > 0 ? '+' : '\u2212'}${Math.abs(n)}${home ? ' in ' + this.nameOf(home.at) : ''}: ${why}.` });
@@ -192,7 +194,9 @@ Object.assign(World.prototype, {
   // Slaying a Jackal is public news: the guards' glory, and the house's shame.
   repOnKill(victim, attacker) {
     if (victim.gang === RIVAL) this.gain('rival', -.3, 'one of its men was taken down', victim.pos);
-    if (attacker === this.hero || (attacker.mine && attacker.type === 'warden')) this.gain('you', 2, 'you brought a bandit to justice', attacker.pos);
+    // The hero is the face of it: his deeds are talked about far more than a warden's.
+    if (attacker === this.hero) this.gain('you', 6, 'your hero brought a bandit to justice', attacker.pos);
+    else if (attacker.mine && attacker.type === 'warden') this.gain('you', 3, 'you brought a bandit to justice', attacker.pos);
   },
   rivalTurn() {
     if (!this.rep || !this.rivalHouse) return;
@@ -212,7 +216,7 @@ Object.assign(World.prototype, {
     const focus = this.towns.map(t => ({ t, k: Math.random() + near(t) * .5 })).sort((x, y) => y.k - x.k).slice(0, 4);
     for (const { t } of focus) {
       const r = this.townRep.get(t.at.join(','));
-      r.rival = Math.min(100, r.rival + (this.towns.length / 4) * near(t) * (1 + Math.min(1.5, (house.silver || 0) / 300) + (r.rival < r.you ? .5 : 0)));
+      r.rival = Math.min(100, r.rival + (this.towns.length / 5) * near(t) * (1 + Math.min(1.5, (house.silver || 0) / 300) + (r.rival < r.you ? .5 : 0)));
     }
     this.refreshRep();
   },
