@@ -19,7 +19,7 @@ const portrait = (u, size) => {
   const g = canvas.getContext('2d');
   g.scale(dpr, dpr);
   if (u.ghost) g.globalAlpha = .45;
-  drawUnit(g, u.type, size / 2, size * .57, size * .44, u.gang || u.name, u.afloat, u.mine, u.captor, u.rival);
+  drawUnit(g, u.type, size / 2, size * .57, size * .44, u.kind ? u.gang + '|' + u.kind : u.gang || u.name, u.afloat, u.mine, u.captor, u.rival);
   canvas.classList.add(HULL[u.type] || AFLOAT.includes(u.type) || u.afloat ? 'sea' : 'land');
   return canvas;
 };
@@ -133,7 +133,7 @@ class InfoPanel extends HTMLElement {
       card.style.setProperty('--faction', colour);
       const body = el('div', 'body');
       const name = el('div', 'name');
-      name.append(el('strong', null, u.called || cap(u.type)), el('small', null, u.called ? `${cap(u.type)}${u.exp ? ' \u00B7 ' + u.exp.rank : ''}` : (u.name || '')));
+      name.append(el('strong', null, u.called || cap(u.kind === 'toll' ? 'tollman' : u.kind || u.type)), el('small', null, u.called ? `${cap(u.kind === 'toll' ? 'tollman' : u.kind || u.type)}${u.exp ? ' \u00B7 ' + u.exp.rank : ''}` : (u.name || '')));
       const pin = el('button', 'small pin' + (u.following ? ' on' : ''), u.following ? 'Following' : 'Follow');
       pin.onclick = () => this.dispatchEvent(new CustomEvent('follow', { detail: u.unit }));
       name.append(pin);
@@ -198,21 +198,29 @@ class InfoPanel extends HTMLElement {
       for (const n of works.notices) books.append(el('div', 'muted small', n));
     }
     if (standing) {
-      const bar = (label, score, colour) => {
-        const row = el('div', 'row');
-        row.append(el('span', null, label), el('span', null, String(score)));
-        const meter = el('div', 'meter'), fill = el('i');
-        fill.style.width = score + '%';
-        fill.style.background = colour;
-        meter.append(fill);
-        return [row, meter];
-      };
+      // Standing is long, so it folds away behind a heading that still shows where you stand.
       const sign = n => (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n);
-      books.append(el('strong', null, 'Standing in the towns (average)'), ...bar('You', standing.you, '#1fd15a'), ...bar('Ember House', standing.rival, '#f08a24'),
-        line('Towns pay you', `${sign(standing.youPays)}%`, standing.youPays < 0 ? 'loss' : ''),
-        line('Towns pay the rival', `${sign(standing.rivalPays)}%`),
-        ...(standing.leads ? [line('You lead in', standing.leads[0].join(', ') || 'none yet'), line('The rival leads in', standing.leads[1].join(', ') || 'none yet')] : []), line('Rival wealth', standing.wealth));
-      for (const n of standing.log) books.append(el('div', 'muted small', n));
+      const fold = el('details', 'standing');
+      fold.open = !!this.standingOpen;
+      fold.addEventListener('toggle', () => { this.standingOpen = fold.open; });
+      fold.append(el('summary', null, `Standing: you ${standing.you} v ${standing.rival}${standing.leader ? ' (' + standing.leader.replace(/ (House|Keep)$/, '') + ')' : ''}`));
+      for (const party of standing.parties) {
+        const row = el('div', 'party'), head = el('div', 'row'), dot = el('i', 'dot'), meter = el('div', 'meter'), fill = el('i');
+        dot.style.background = party.colour;
+        const name = el('span', null, party.name);
+        name.prepend(dot);
+        head.append(name, el('span', party.key === 'you' && party.pays < 0 ? 'loss' : null, `${party.score} \u00B7 paid ${sign(party.pays)}%`));
+        fill.style.width = party.score + '%';
+        fill.style.background = party.colour;
+        meter.append(fill);
+        row.append(head, meter);
+        const bits = [party.leads.length ? `leads in ${party.leads.join(', ')}` : 'leads nowhere yet'];
+        if (party.wealth != null) bits.push(`wealth ${party.wealth}`);
+        row.append(el('div', 'muted small', bits.join(' \u00B7 ')));
+        fold.append(row);
+      }
+      for (const n of standing.log) fold.append(el('div', 'muted small', n));
+      books.prepend(fold);
     }
     if (rival) books.append(line(rival.gang, rival.away == null ? 'no hideout now' : `${rival.members} members, den ${rival.away} hexes away`, rival.away != null && rival.members >= 4 ? 'loss' : ''));
     books.append(el('div', 'muted small', `Spent so far: crew ${ledger.spentCrew}, buildings ${ledger.spentBuilding}, wages ${ledger.wages}, stolen ${ledger.stolen}.`));
@@ -234,7 +242,7 @@ class InfoPanel extends HTMLElement {
     rows.push(shop);
     for (const u of units) {
       const card = el('div', 'card unit');
-      card.style.setProperty('--faction', '#1fd15a');
+      card.style.setProperty('--faction', TEAM.light);
       const list = document.createElement('select');
       list.append(...u.options.map(([value, label]) => new Option(label, value, false, value === u.order)));
       list.onchange = () => send('order', [u.id, list.value]);

@@ -296,7 +296,7 @@ Object.assign(World.prototype, {
       attacker.goal = `claimed a bounty of ${BOUNTY} silver`;
     }
     for (const good of Object.keys(victim.hold)) this.economy.move(victim.hold, attacker.hold, good, victim.hold[good]);
-    if (this.alive('bandit').some(b => b.gang === victim.gang && !b.gone)) return;
+    if (victim.kind || this.alive('bandit').some(b => b.gang === victim.gang && !b.gone && !b.kind)) return;
     // The whole gang is gone: clear the hideout and take what was stashed.
     const den = this.hideoutOf(victim.gang);
     const stash = this.economy.at(den.at);
@@ -310,7 +310,7 @@ Object.assign(World.prototype, {
       this.gain('rival', yours ? -10 : -6, yours ? 'its hideout was cleared and the proof found' : 'its hideout was cleared by the wardens', den.at);
       if (yours) this.gain('rival', -3, 'word of the Jackals spread');
     }
-    this.regroup.push({ gang: victim.gang, near: den.at, wait: 12 + Math.floor(Math.random() * 10) });
+    this.regroup.push({ gang: victim.gang, near: den.at, wait: 5 + Math.floor(Math.random() * 5) });
   },
 
   warden(u) {

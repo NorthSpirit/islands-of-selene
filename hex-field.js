@@ -155,6 +155,7 @@ class HexField extends HTMLElement {
       roads.forEach(([a,b])=>{g.moveTo(...center(...a));g.lineTo(...center(...b));});
       g.stroke();g.restore();
     };
+    let bridgeReach=.35,houseHere='ember';
     const drawStructure=(kind,cx,cy)=>{
       const box=(x0,y0,w,h,color)=>{g.fillStyle=color;g.fillRect(cx+x0*R,cy+y0*R,w*R,h*R);};
       if(kind==='farm'){
@@ -181,7 +182,7 @@ class HexField extends HTMLElement {
         for(const [a,b] of roads){
           const here=[a,b].find(p=>center(...p)[0]===cx&&center(...p)[1]===cy);
           if(!here)continue;
-          const [ox,oy]=center(...(here===a?b:a)),ex=cx+(ox-cx)*.35,ey=cy+(oy-cy)*.35;
+          const [ox,oy]=center(...(here===a?b:a)),ex=cx+(ox-cx)*bridgeReach,ey=cy+(oy-cy)*bridgeReach;
           for(const [width,color] of [[13,'#4a321c'],[8,'#d9b77c']]){
             g.beginPath();g.moveTo(cx,cy);g.lineTo(ex,ey);g.lineWidth=width;g.strokeStyle=color;g.stroke();
           }
@@ -195,13 +196,26 @@ class HexField extends HTMLElement {
         }
       }else if(kind==='rival mansion'){
         const box=(a,b,w,h,color)=>{g.fillStyle=color;g.fillRect(cx+a*R,cy+b*R,w*R,h*R);};
-        box(-.7,-.1,1.4,.68,'#e9d3b4');box(-.26,-.4,.52,.98,'#f5e2c6');
-        triangle(cx-R*.46,cy-R*.25,R*.28,R*.3,'#b3540f');triangle(cx+R*.46,cy-R*.25,R*.28,R*.3,'#b3540f');
-        triangle(cx,cy-R*.56,R*.34,R*.34,'#8a3d08');
-        box(-.09,.28,.18,.3,'#3b2412');
-        for(const a of [-.54,-.36,.26,.44])box(a,.06,.1,.18,'#3b3b3b');
-        box(-.015,-.86,.04,.22,'#222');box(.02,-.86,.26,.14,'#f08a24');
-        triangle(cx-R*.8,cy+R*.1,R*.16,R*.22,'#f08a24');triangle(cx+R*.8,cy+R*.1,R*.16,R*.22,'#f08a24');
+        const col=HOUSES[houseHere].colour,dark=shade(col,.62),darker=shade(col,.42);
+        if(houseHere==='keep'){
+          // A stone keep: thick grey walls, battlements and a banner.
+          box(-.72,-.05,1.44,.66,'#8d8f98');box(-.32,-.52,.64,1.13,'#a3a5ad');
+          for(const a of [-.32,-.12,.1,.28])box(a,-.64,.12,.14,'#a3a5ad');
+          for(const a of [-.72,-.52,-.32+.0,.5,.62])box(a,-.17,.1,.14,'#8d8f98');
+          box(-.12,.28,.24,.33,'#2b2230');box(-.05,-.3,.1,.2,'#2b2b30');
+          box(-.015,-1.0,.04,.38,'#222');box(.02,-1.0,.3,.2,col);
+          triangle(cx-R*.8,cy+R*.1,R*.16,R*.22,dark);triangle(cx+R*.8,cy+R*.1,R*.16,R*.22,dark);
+        }else{
+          box(-.7,-.1,1.4,.68,'#e9d3b4');box(-.26,-.4,.52,.98,'#f5e2c6');
+          triangle(cx-R*.46,cy-R*.25,R*.28,R*.3,dark);triangle(cx+R*.46,cy-R*.25,R*.28,R*.3,dark);
+          triangle(cx,cy-R*.56,R*.34,R*.34,darker);
+          box(-.09,.28,.18,.3,'#3b2412');
+          for(const a of [-.54,-.36,.26,.44])box(a,.06,.1,.18,'#3b3b3b');
+          box(-.015,-.86,.04,.22,'#222');box(.02,-.86,.26,.14,col);
+          triangle(cx-R*.8,cy+R*.1,R*.16,R*.22,col);triangle(cx+R*.8,cy+R*.1,R*.16,R*.22,col);
+          if(houseHere==='tide'){g.strokeStyle='#fff';g.lineWidth=2;for(const dy of [.7,.84]){g.beginPath();g.moveTo(cx-R*.5,cy+R*dy);g.quadraticCurveTo(cx-R*.25,cy+R*(dy-.1),cx,cy+R*dy);g.quadraticCurveTo(cx+R*.25,cy+R*(dy+.1),cx+R*.5,cy+R*dy);g.stroke();}}
+          if(houseHere==='fair'){g.strokeStyle='#5b3a08';g.lineWidth=2;g.beginPath();g.moveTo(cx-R*.28,cy-R*.62);g.lineTo(cx+R*.28,cy-R*.62);g.moveTo(cx,cy-R*.62);g.lineTo(cx,cy-R*.42);g.stroke();box(-.34,-.6,.2,.05,'#5b3a08');box(.14,-.6,.2,.05,'#5b3a08');}
+        }
       }else if(kind==='mansion'){
         const box=(a,b,w,h,color)=>{g.fillStyle=color;g.fillRect(cx+a*R,cy+b*R,w*R,h*R);};
         box(-.66,-.12,1.32,.7,'#f3e6c8');box(-.24,-.34,.48,.92,'#fbf3df');
@@ -215,7 +229,7 @@ class HexField extends HTMLElement {
         if(has('workshop')){box(.5,-.52,.13,.4,'#6b4a2b');g.fillStyle='rgba(120,120,120,.6)';for(const [dx,dy,r] of [[.58,-.62,.1],[.68,-.78,.13]]){g.beginPath();g.arc(cx+dx*R,cy+dy*R,r*R,0,7);g.fill();}}
         if(has('warehouse')){box(-.84,.34,.3,.26,'#b98a4a');box(-.6,.34,.3,.26,'#a07638');box(-.72,.1,.3,.26,'#b98a4a');}
         if(has('dock')){box(.52,.48,.5,.1,'#8a5a2b');box(.62,.42,.04,.2,'#4a2c17');box(.92,.42,.04,.2,'#4a2c17');}
-        if(has('barracks')){box(.72,-.1,.04,.7,'#333');box(.76,-.1,.26,.18,'#1fd15a');}
+        if(has('barracks')){box(.72,-.1,.04,.7,'#333');box(.76,-.1,.26,.18,TEAM.light);}
         if(has('watchtower')){box(-.96,-.62,.22,.9,'#8f8a80');triangle(cx-R*.85,cy-R*.72,R*.18,R*.24,'#5c1f37');}
       }else if(kind==='pirate cavern'){
         g.fillStyle='#4b515a';g.beginPath();g.arc(cx,cy+R*.2,R*.68,Math.PI,0);g.lineTo(cx+R*.68,cy+R*.5);g.lineTo(cx-R*.68,cy+R*.5);g.fill();
@@ -372,6 +386,7 @@ class HexField extends HTMLElement {
       drawRoads();
       structures.forEach((kind,at)=>{
         const [sx,sy]=center(...at.split(',').map(Number));
+        {const [ak,ar]=at.split(',').map(Number);houseHere=cells[ar*COLS+ak].house||'ember';}
         drawStructure(kind,sx,sy);
         const held=world&&world.heldAt&&world.heldAt(at.split(',').map(Number));
         if(held){ // A held place flies the gang's colours.
@@ -433,14 +448,14 @@ class HexField extends HTMLElement {
         if(u.ghost){
           g.save();g.beginPath();g.arc(ux,uy,R*.62,0,7);g.fillStyle='rgba(225,240,255,.85)';g.fill();
           g.setLineDash([4,4]);g.lineWidth=2;g.strokeStyle='#5b7fa6';g.stroke();
-          g.globalAlpha=.4;drawUnit(g,u.type,ux,uy,R,u.gang||u.name);g.restore();
+          g.globalAlpha=.4;drawUnit(g,u.type,ux,uy,R,u.kind?u.gang+'|'+u.kind:u.gang||u.name);g.restore();
         }else if(isShip(u)){
           shipFx(u,ux,uy,i);
           // Sails lean away from the wind.
           g.save();g.translate(ux,uy);g.transform(1,0,-.14*WIND[world.wind][0],1,0,0);g.translate(-ux,-uy);
-          drawUnit(g,u.type,ux,uy,R,u.gang||u.name,false,!!u.mine,!!u.captor,!!u.rival);g.restore();
+          drawUnit(g,u.type,ux,uy,R,u.kind?u.gang+'|'+u.kind:u.gang||u.name,false,!!u.mine,!!u.captor,u.rival?world.houseColour(u):false);g.restore();
           gulls(u,ux,uy);
-        }else drawUnit(g,u.type,ux,uy,R,u.gang||u.name,u.type==='hero'&&world.isWater(u.pos),!!u.mine,!!u.captor,!!u.rival);
+        }else drawUnit(g,u.type,ux,uy,R,u.kind?u.gang+'|'+u.kind:u.gang||u.name,u.type==='hero'&&world.isWater(u.pos),!!u.mine,!!u.captor,u.rival?world.houseColour(u):false);
         // Gold pips under your own seasoned units: one for each level above the first.
         if(u.mine&&world.skill&&world.skill(u)>1){
           const n=world.skill(u)-1;g.save();g.fillStyle='#ffd21f';g.strokeStyle='#5a3a00';g.lineWidth=1.2;
@@ -484,7 +499,7 @@ class HexField extends HTMLElement {
         g.save();
         for(const rec of world.levels.values()){
           const [lx,ly]=center(...rec.at);
-          for(let i=0;i<rec.level;i++){g.beginPath();g.arc(lx-R*.2+i*R*.4,ly+R*.72,R*.13,0,7);g.fillStyle='#1fd15a';g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();}
+          for(let i=0;i<rec.level;i++){g.beginPath();g.arc(lx-R*.2+i*R*.4,ly+R*.72,R*.13,0,7);g.fillStyle=TEAM.light;g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();}
         }
         g.restore();
       }
@@ -546,21 +561,23 @@ class HexField extends HTMLElement {
         g.save();g.font=`600 ${12/z}px system-ui,sans-serif`;g.textAlign='center';g.lineJoin='round';
         g.lineWidth=3/z;g.strokeStyle='#fff';g.fillStyle='#222';
         for(const places of new Set(settled.values())){
-          const [k,row]=places[0],[cx,cy]=center(k,row),text=cells[row*COLS+k].name||'';
-          const below=cy+R*(places.length>2?2.9:1.5);
+          const [k,row]=places[0],text=cells[row*COLS+k].name||'';
+          // Centred under the whole place, below its lowest hex.
+          const spots=places.map(q=>center(...q)),cx=spots.reduce((a,q)=>a+q[0],0)/spots.length,below=Math.max(...spots.map(q=>q[1]))+R*1.5;
           // A star for thriving towns, an arrow for destitute ones, red when hungry.
           const score=world.economy.score(places[0]),ev=world.eventAt(world.townBy(places[0])),mark=(score>=75?' \u2605':score<25?' \u25BC':'')+(ev?' '+EVENTS[ev.kind].mark:'');
           g.fillStyle=world.economy.hungry.has(places[0].join(','))?'#c0271c':ev?'#a85d00':'#222';
           g.strokeText(text+mark,cx,below);g.fillText(text+mark,cx,below);
         }
+        for(const hs of world.houses||[]){if(!hs.on)continue;const [hx,hy]=center(...hs.at);g.fillStyle=HOUSES[hs.id].colour;g.save();g.strokeStyle='#fff';g.strokeText(HOUSES[hs.id].name,hx,hy+R*1.5);g.fillStyle=shade(HOUSES[hs.id].colour,.7);g.fillText(HOUSES[hs.id].name,hx,hy+R*1.5);g.restore();}
         if(world.mansion){
           const [mx,my]=center(...world.mansion);
-          g.fillStyle='#222';g.strokeText('Mansion',mx,my+R*1.5);g.fillText('Mansion',mx,my+R*1.5);
+          g.fillStyle='#222';const mname=world.nameOf(world.mansion)||'Mansion';g.strokeText(mname,mx,my+R*1.5);g.fillText(mname,mx,my+R*1.5);
         }
         g.restore();
       }
       host.dispatchEvent(new CustomEvent('zoomchange',{detail:z}));
-      if(world.mansion)host.dispatchEvent(new CustomEvent('purse',{detail:{silver:world.silver(),used:world.crewSize(),cap:world.crewCap(),rep:world.rep&&{you:Math.round(world.rep.you),rival:Math.round(world.rep.rival)}}}));
+      if(world.mansion)host.dispatchEvent(new CustomEvent('purse',{detail:{silver:world.silver(),used:world.crewSize(),cap:world.crewCap(),rep:world.rep&&{you:Math.round(world.rep.you),rival:Math.round(world.rep.best),leader:world.rep.leader}}}));
     }
     function select(p){
       pick=p;
@@ -583,7 +600,7 @@ class HexField extends HTMLElement {
           mansion:structures.get(at)==='mansion'?world.mansionReport():null,
           choices:Object.keys(CRAFT),
           crew:structures.get(at)==='mansion'?world.crewReport('mansion'):size===3?world.crewReport('city'):null,
-          units:world.at(p).filter(u=>!(world.hiddenInFog&&world.hiddenInFog(u))).map(u=>({type:u.type,name:u.name,called:world.called&&world.called(u),exp:world.xpReport&&world.xpReport(u),unit:u,following:u===followed,mine:!!u.mine,rival:!!u.rival,captor:!!u.captor,gang:u.gang,ghost:!!u.ghost,afloat:u.type==='hero'&&world.isWater(u.pos),goal:u.ghost?`a ghost, returns in ${u.ghost}`:u.goal,carries:listGoods(u.hold),hull:MAX[u.type]&&`${u.hull}/${MAX[u.type]}`,now:u.hull,max:MAX[u.type],label:HULL[u.type]?'Hull':'Health'})),
+          units:world.at(p).filter(u=>!(world.hiddenInFog&&world.hiddenInFog(u))).map(u=>({type:u.type,name:u.name,called:world.called&&world.called(u),exp:world.xpReport&&world.xpReport(u),unit:u,following:u===followed,mine:!!u.mine,rival:u.rival?world.houseColour(u):false,captor:!!u.captor,gang:u.gang,kind:u.kind,ghost:!!u.ghost,afloat:u.type==='hero'&&world.isWater(u.pos),goal:u.ghost?`a ghost, returns in ${u.ghost}`:u.goal,carries:listGoods(u.hold),hull:MAX[u.type]&&`${u.hull}/${MAX[u.type]}`,now:u.hull,max:MAX[u.type],label:HULL[u.type]?'Hull':'Health'})),
         };
       }
       host.dispatchEvent(new CustomEvent('select',{detail:info}));
@@ -678,6 +695,21 @@ class HexField extends HTMLElement {
     });
     new ResizeObserver(draw).observe(c);
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+    // Your own touches: the hero's name, the Mansion's name and your team colour. Saved with the game.
+    host.custom={hero:'',mansion:'',colour:'',houses:{}};
+    host.customState=()=>({hero:world&&world.hero?(world.called?world.called(world.hero):world.hero.called)||'':'',mansion:world&&world.mansion?world.nameOf(world.mansion)||'Mansion':'Mansion',colour:TEAM.main,houses:world?(world.houses||[]).slice().sort((a,b)=>HOUSE_IDS.indexOf(a.id)-HOUSE_IDS.indexOf(b.id)).map(x=>({id:x.id,name:HOUSES[x.id].name,theme:HOUSES[x.id].blurb,colour:HOUSES[x.id].colour,on:x.on})):[]});
+    host.customize=c=>{
+      if(!c)return;
+      Object.assign(host.custom,c);
+      if(host.custom.colour)setTeam(host.custom.colour);
+      if(world){
+        if(host.custom.hero&&world.hero)world.hero.called=host.custom.hero;
+        if(world.mansion)world.cell(world.mansion).name=host.custom.mansion||'Mansion';
+        for(const [id,on] of Object.entries(host.custom.houses||{}))world.setHouseOn(id,on);
+      }
+      flats=null;seenRoads=NaN;
+      if(world){select(pick);draw();}
+    };
     host.zoomIn=()=>zoom(1.25);
     host.zoomOut=()=>zoom(.8);
     // The start is the Mansion, in the middle of the view.
@@ -705,11 +737,18 @@ class HexField extends HTMLElement {
       g.fillStyle=look(kind)||css.getPropertyValue(kind);g.fill();g.stroke();
       decorate(k,row,cx,cy,kind);
       const at=k+','+row;
-      if(roads.some(l=>l.some(q=>q.join(',')===at))){
+      // Roads run from the middle towards each neighbour they join, as they do on the map.
+      const links=roads.filter(l=>l.some(q=>q.join(',')===at));
+      if(links.length&&structures.get(at)!=='bridge'){
         g.lineWidth=R*.2;g.lineCap='round';g.strokeStyle='#8a5a2b';
-        g.beginPath();g.moveTo(cx-R*.5,cy+R*.62);g.lineTo(cx+R*.5,cy+R*.62);g.stroke();
+        g.beginPath();
+        for(const [a,b] of links){const [ox,oy]=center(...(a.join(',')===at?b:a));g.moveTo(cx,cy);g.lineTo(cx+(ox-cx)*.5,cy+(oy-cy)*.5);}
+        g.stroke();
       }
+      bridgeReach=.5;
+      houseHere=cells[row*COLS+k].house||'ember';
       if(structures.has(at))drawStructure(structures.get(at),cx,cy);
+      bridgeReach=.35;
       if(town)buildings(cx,cy,town.length,town);
       g=saved;
       return cv;
@@ -725,6 +764,18 @@ class HexField extends HTMLElement {
         select(world.hero.pos);
       }else draw();
       host.dispatchEvent(new CustomEvent('hero',{detail:moving}));
+    };
+    // Ride the hero towards the closest trouble.
+    host.trouble=()=>{
+      if(!world||!world.hero)return 'You have no hero yet: hire one at the Mansion.';
+      if(world.hero.sunk)return 'Your hero is down and cannot ride yet.';
+      const t=world.heroTrouble();
+      if(!t)return 'Nothing to ride for: the roads are quiet.';
+      moving=true;host.dispatchEvent(new CustomEvent('hero',{detail:true}));
+      world.heroOrder(t.stand);heroOnly=true;
+      const [hx,hy]=center(...world.hero.pos);x=hx-c.clientWidth/z/2;y=hy-c.clientHeight/z/2;
+      select(world.hero.pos);slide();
+      return `Riding for ${t.what}: about ${t.turns} ${t.turns===1?'turn':'turns'} away.`;
     };
     host.follow=u=>{if(!world)return;followed=followed===u?null:u;select(pick);};
     host.build=key=>{if(world){world.build(key);select(pick);draw();}};
@@ -746,7 +797,7 @@ class HexField extends HTMLElement {
     }
     // Saving: the whole world, the roads built so far, and where you were looking.
     host.saveGame=()=>world?{format:SAVE_FORMAT,turn:world.turn,silver:world.silver?world.silver():0,saved:new Date().toISOString(),
-      world:packWorld(world),roads:world.map.roads,view:{x,y,z}}:null;
+      world:packWorld(world),roads:world.map.roads,view:{x,y,z},custom:host.custom}:null;
     host.loadGame=data=>{
       if(!mapData||!data||data.format!==SAVE_FORMAT)return false;
       try{
@@ -759,6 +810,7 @@ class HexField extends HTMLElement {
       host.dispatchEvent(new CustomEvent('ships',{detail:world.shipReport()}));
       host.dispatchEvent(new CustomEvent('zoomchange',{detail:z}));
       host.dispatchEvent(new CustomEvent('turn',{detail:world.turn,bubbles:false}));
+      host.customize(data.custom||{hero:'',mansion:'',colour:host.custom.colour,houses:{}});
       pick=null;select(null);draw();
       return true;
     };

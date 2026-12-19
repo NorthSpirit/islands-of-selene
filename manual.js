@@ -23,7 +23,7 @@
     g.scale(d, d);
     g.fillStyle = opts.bg || css.getPropertyValue('--grass');
     g.fillRect(0, 0, 72, 72);
-    drawUnit(g, type, 36, 42, 26, opts.name || '', !!opts.afloat, !!opts.mine, false, !!opts.rival);
+    drawUnit(g, type, 36, 42, 26, opts.name || '', !!opts.afloat, !!opts.mine, false, opts.rival || false);
     return cv;
   };
   const sea = css.getPropertyValue('--shallow');
@@ -69,7 +69,7 @@
   // ---- Start here ----
   section('start', 'Start here');
   concept('The idea',
-    'A world of five islands: a great crescent-shaped continent wrapped around a bay, and four islands beyond it. The map is eighty hexagons wide and tall. Towns trade, ships sail, bandits and pirates raid, and a rival house competes with you. You run a Mansion on the coast: you make and carry goods, hire a few helpers, and try to be better liked than Ember House.',
+    'A world of five islands: a great crescent-shaped continent wrapped around a bay, and four islands beyond it. The map is eighty hexagons wide and tall. Towns trade, ships sail, bandits and pirates raid, and rival houses compete with you. You run a Mansion on the coast: you make and carry goods, hire a few helpers, and try to be better liked than Ember House.',
     'Everything moves when you press <b>End turn</b>. Nothing here is on a timer.');
   concept('Controls',
     '<ul><li><b>Drag</b> the map to slide it, scroll or use the buttons to zoom.</li><li><b>Tap a hexagon</b> to see what is there. Tap it again to follow the unit standing on it.</li><li>Your <b>hero</b> is the one unit you steer: tap his hexagon twice, then tap where he should go. Tap him again to let go.</li><li>Everything else takes a simple <b>order</b> from the dropdown on its card.</li><li>The top bar always shows your silver, your crew (used/limit) and your standing against the rival.</li></ul>');
@@ -115,7 +115,11 @@
   entry(tile(s('bridge')), 'Bridge', 'Lets walkers and wagons cross a river without wading.');
   entry(tile(s('pirate cavern')), 'Pirate cavern', 'A pirate base built in the rocks. It keeps loot and builds a small, fast skiff. If its skiff is sunk, a new one costs the cavern silver. Smugglers deal here.');
   entry(tile(s('mansion')), 'Your Mansion', ['Your base. Its store holds your goods (20 of each, 40 with a warehouse) and its two production slots make goods every 2 turns. Hire crew and buy upgrades from its card.', 'It stands by the water with forest nearby, which is why it can make anything on the map.']);
-  entry(tile(s('rival mansion')), 'Ember House', 'The rival\'s home, orange-roofed. It makes its own goods, runs wagons and boats into the same towns as yours, and pays the Ember Jackals to make trouble for you.');
+  const houseTile = id => tile(at(cell(c => c.house === id)));
+  entry(houseTile('ember'), 'Ember House', 'A bandit house, orange-roofed. It makes its own goods, runs wagons and boats into the same towns as yours, and pays the Ember Jackals (and their riders and tollmen) to make trouble for you.');
+  entry(houseTile('tide'), 'Tidewater House', 'A house of the sea, blue-roofed, on the south-west coast. It runs mostly boats, which are faster than others, carrying fish and oil to every harbour, and campaigns hardest in the harbour towns.');
+  entry(houseTile('fair'), 'Fairhand House', 'A house that deals fairly, golden-roofed, in the north-east. Its sales do not flood the markets and leave each town a little better off, so the folk love it, most of all near home.');
+  entry(houseTile('keep'), 'Greywall Keep', 'A closed fortress house on the bay island, crimson-bannered. The town beside it is theirs for good: it takes no part in the standing race. Its guards on land and its cutters at sea drive off you, your hero and your crew, the other houses, and bandits and pirates alike.');
   entry(glyph('\u26FA', css.getPropertyValue('--sand')), 'Bandit hideout', 'A camp of bandits on land, shown with a flag in the gang\'s colour. Gangs recruit with the silver they steal. Wipe the whole gang out and the hideout is cleared (and its stash is yours), but the gang will try to regroup elsewhere.');
   group('Settlements');
   const size = n => map.settlements.find(x => x.length === n)?.[0];
@@ -125,17 +129,17 @@
   root.append(el('p', 'muted', 'Every town has a <b>prosperity</b> from 0 to 100 (destitute, getting by, comfortable, thriving). Hungry people, raids and famine pull it down; good supply pushes it up. The roof colour shows who is better liked: green for you, orange for Ember House, grey when it is even.'));
 
   // ---- Figurines ----
-  section('figures', 'Figurines', 'Every unit on the map. A green outline marks yours, orange the rival\'s.');
+  section('figures', 'Figurines', 'Every unit on the map. A green outline marks yours; each rival house wears its own colour (orange, blue, gold, crimson).');
   group('Yours');
-  entry(drawn('hero', { mine: true }), 'Hero', 'The one unit you steer. He fights bandits next to him, and fights pirate ships when he is at sea. The red rings on the map show whom he will fight. Kills pay a bounty of 15 silver.', 'yours', 'you');
+  entry(drawn('hero', { mine: true }), 'Hero', 'The one unit you steer. He fights bandits next to him, and fights pirate ships when he is at sea. The red rings on the map show whom he will fight. Kills pay a bounty of 15 silver. He starts no stronger than a warden. As he gains experience he hits more often, has more health (5 up to 8), and from level 3 strikes twice a turn. He has 5 moves a turn; a road hex costs half. From a harbour, tap a hex beside a far harbour and a hired cutter takes him there for 3 silver. The <b>Nearest trouble</b> button in the top bar rides him towards the closest bandit, held post or wreck. The <b>Customize</b> button opens a pop-up where you can rename your hero and your Mansion and pick your team colour.', 'yours', 'you');
   entry(drawn('wagon', { mine: true }), 'Wagon', 'Carries up to 8 goods along roads and sells where it pays best, or the good you tell it to carry. Bandits rob wagons.', 'yours', 'you');
   entry(drawn('boat', { mine: true, afloat: true, bg: sea }), 'Trade boat', 'Carries up to 10 goods between harbours. Pirates attack it, and a dock makes it sail 1 faster.', 'yours', 'you');
   entry(drawn('smuggler', { mine: true, afloat: true, bg: sea }), 'Smuggler', 'Carries goods to pirate caverns and sells them there. Guard ships will take their cargo and remove them if they catch one. Feeding pirates costs you standing.', 'yours', 'you');
   entry(drawn('warden', { mine: true }), 'Warden', 'A soldier. Told to hunt, he goes after bandits; he can escort wagons or guard a town. Costs upkeep every 10 turns.', 'yours', 'you');
   entry(drawn('guard ship', { mine: true, afloat: true, bg: sea, name: 'Vigil' }), 'Guard ship', 'Your own warship: hunts pirates or escorts boats. Expensive, and costs upkeep.', 'yours', 'you');
   entry(drawn('steward', { mine: true }), 'Steward', 'An improver. Sent to a place, he builds roads, raises lighthouse levels or makes a producer yield more. Vandals like to wreck what he improves, so guard it.', 'yours', 'you');
-  entry(drawn('privateer', { mine: true, afloat: true, bg: sea }), 'Privateer', 'A medium pirate-style ship in your pay. It raids only Ember House\'s boats, or sails for shipwrecks. The good folk hunt it on sight; your guards ignore it.', 'outlaw', 'you');
-  entry(drawn('outlaw', { mine: true }), 'Outlaw', 'A bandit in your pay. It robs only Ember House\'s wagons, or the house itself. Wardens and guard ships will hunt it; your guards ignore it.', 'outlaw', 'you');
+  entry(drawn('privateer', { mine: true, afloat: true, bg: sea }), 'Privateer', 'A medium pirate-style ship in your pay. It raids only the rival houses\' boats, or sails for shipwrecks. The good folk hunt it on sight; your guards ignore it.', 'outlaw', 'you');
+  entry(drawn('outlaw', { mine: true }), 'Outlaw', 'A bandit in your pay. It robs only the rival houses\' wagons, or the nearest house itself. Wardens and guard ships will hunt it; your guards ignore it.', 'outlaw', 'you');
   group('Good folk');
   entry(drawn('warden'), 'Town warden', 'Guards the roads and hunts bandits. They keep wagons and towns safe, and hunt your outlaws too if they see them.', 'ally', 'ally');
   entry(drawn('hunter'), 'Hunter', 'Goes out from a town after deer, goats and wolves and brings back food and pelts.', 'ally', 'ally');
@@ -147,13 +151,19 @@
   entry(drawn('whaler', { afloat: true, bg: sea }), 'Whaler', 'Hunts whales for oil. Whales it kills come back after a while as ghosts and then return.', 'ally', 'ally');
   group('Bandits and pirates');
   entry(drawn('bandit', { name: 'Red Foxes' }), 'Bandits', ['They live in hideouts, spend what they steal on new recruits, rob wagons, and raid towns when a gang is big enough. Wardens and your hero fight them.', 'There are four gangs besides the rival\'s: Red Foxes (red), Violet Crows (purple), Yellow Adders (yellow) and Teal Stoats (teal).'], 'foe', 'foe');
+  entry(drawn('bandit', { name: 'Violet Crows|rider' }), 'Rider', 'A fast, light bandit on a horse, sent out by a gang of five or more. He rides a wagon down, grabs what he can and races back to the den, fleeing from wardens and your hero. Weak: three blows bring him down.', 'foe', 'foe');
+  entry(drawn('bandit', { name: 'Teal Stoats|toll' }), 'Tollman', 'Does no harm, but stands on a road near the den and stops any wagon that passes, for two turns. Weak, and runs from wardens. Kill him and the road is open again.', 'foe', 'foe');
   entry(drawn('pirate ship', { afloat: true, bg: sea }), 'Pirate ship', 'Strong sea raider. Each blow on a non-guardian ship costs that ship 1 speed for a turn. Pirates are sent from caverns and rest after a fight.', 'foe', 'foe');
   entry(drawn('raider', { afloat: true, bg: sea }), 'Raider', 'A smaller pirate that lies in wait off the harbours (Sea Wolf, Black Gull, Red Tide and Grey Reaver).', 'foe', 'foe');
   entry(drawn('skiff', { afloat: true, bg: sea }), 'Skiff', 'A small, fast boat from a pirate cavern. It cannot sink ships; it damages and steals. Skiffs are afraid of big ships and of lighthouses, and try to go around them.', 'foe', 'foe');
   group('Rival');
-  entry(drawn('wagon', { rival: true }), 'Ember wagon', 'The rival\'s legitimate trade, in orange. It sells into the same towns, and floods them in the same way yours do.', 'rival', 'rival');
-  entry(drawn('boat', { rival: true, afloat: true, bg: sea }), 'Ember boat', 'The rival\'s trade boat. Your privateer raids these.', 'rival', 'rival');
-  entry(drawn('bandit', { name: 'Ember Jackals' }), 'Ember Jackals', 'The rival\'s own gang, in orange with jackal ears. They act like other bandits but go after you first: your wagons, steward and outlaws, your Mansion when it is unguarded, and your improvements.', 'rival', 'rival');
+  entry(drawn('wagon', { rival: '#f08a24' }), 'Ember wagon', 'Ember House\'s trade, in orange. It sells into the same towns, and floods them in the same way yours do.', 'rival', 'rival');
+  entry(drawn('wagon', { rival: '#d4a017' }), 'Fairhand wagon', 'Fairhand House\'s trade, in gold. It floods markets only half as much and leaves the town more prosperous.', 'rival', 'rival');
+  entry(drawn('boat', { rival: '#f08a24', afloat: true, bg: sea }), 'Ember boat', 'Ember House\'s trade boat. Your privateer raids these.', 'rival', 'rival');
+  entry(drawn('boat', { rival: '#2e86de', afloat: true, bg: sea }), 'Tidewater boat', 'Tidewater House\'s trade boat, blue and a fifth faster than the others. Your privateer raids these too.', 'rival', 'rival');
+  entry(drawn('fort guard', { rival: '#8e1b3a' }), 'Greywall guard', 'A soldier of Greywall Keep. He drives off anyone who comes near the keep, and falls back to heal. Dangerous to your hero.', 'foe', 'foe');
+  entry(drawn('fort cutter', { rival: '#8e1b3a', afloat: true, bg: sea }), 'Greywall cutter', 'A cutter of Greywall Keep, patrolling the bay. It fires on every ship that is not the keep\'s.', 'foe', 'foe');
+  entry(drawn('bandit', { name: 'Ember Jackals' }), 'Ember Jackals', 'The rival\'s own gang, in orange with jackal ears. They act like other bandits but go after you first: your wagons, steward and outlaws, your Mansion when it is unguarded, and your improvements. Ember House also keeps two riders and two tollmen (three at most of each) that go only after your wagons.', 'rival', 'rival');
   group('Wildlife');
   entry(drawn('deer'), 'Deer', 'Hunted for food and pelts. Wolves hunt them.');
   entry(drawn('wolf'), 'Wolf', 'Lives in woods and follows deer. Its pelt is worth the most to a hunter.');
@@ -175,11 +185,11 @@
     'Mansion upgrades: <b>Workshop</b> (a third production slot), <b>Warehouse</b> (double store, bigger loads), <b>Dock</b> (ships 1 faster), <b>Barracks</b> (2 more crew, hire wardens here), <b>Watchtower</b> (shows bandits and pirates within 10 hexes).',
     'The Mansion\'s ledger card shows where silver comes from and goes, per unit.');
   concept('Standing (reputation)',
-    'You and Ember House each have a name in every town. A town pays you more where you are better liked, and the rival less, and the other way round. A town\'s own opinion counts most (up to ±18%), and the average of all towns adds up to ±7%. Roofs show it on the map.',
-    '<ul><li><b>Up:</b> honest trade, supplying a town in need, bringing a bandit to justice, building roads, improving land, saving sailors.</li><li><b>Down:</b> a smuggler feeding the pirates, outlaws seen near a town.</li><li>Opinion drifts back toward where each town started: Marby leans to you and Aldby to Ember House.</li></ul>');
-  concept('The rival: Ember House',
-    'A house like yours, with a mansion on the map, 2 to 3 wagons and 1 to 2 boats, and its own gang. It campaigns for the towns\' favour, mostly near its own house, and uses its wealth to do so. When its gang is wiped out, its hideout cleared (worst if you did it) or its men plunder a town, its name suffers.',
-    'You can hurt it by taking away its standing, its goods and its gang. It cannot be destroyed, only outdone.');
+    'You and each of the three rival houses (Ember, Tidewater and Fairhand) have a separate name in every town. A town pays a party more where it is better liked than the best of the others, and less where it trails. Greywall Keep stands apart: its own town is closed to everyone else. A town\'s own opinion counts most (up to ±18%), and the average of all towns adds up to ±7%. Roofs show it on the map: green where you lead, and the colour of the strongest house where one does.',
+    '<ul><li><b>Up:</b> honest trade, supplying a town in need, bringing a bandit to justice, building roads, improving land, saving sailors.</li><li><b>Down:</b> a smuggler feeding the pirates, outlaws seen near a town.</li><li>Opinion drifts back toward where each town started: Marby leans to you and Aldby to Ember House, and each house is liked a little more in the town beside its own door. Fairhand earns a little standing with every fair sale.</li></ul>');
+  concept('The rival houses',
+    'Four houses share the map, each with its own theme. <b>Ember House</b> is a bandit house with its own gang. <b>Tidewater</b> lives by the sea. <b>Fairhand</b> trades fairly. <b>Greywall Keep</b> is a closed fortress. Each runs wagons and boats, campaigns for the towns\' favour (mostly near its own house, using its wealth) and has its own standing. When Ember\'s gang is wiped out, its hideout cleared (worst if you did it) or its men plunder a town, its name suffers. In Customize you can switch any house off.',
+    'You can hurt a house by taking away its standing, its goods and its gang. None can be destroyed, only outdone.');
   concept('Bandits and hideouts',
     'Bandits live in hideouts and rob wagons, and big gangs raid towns, which causes a raid event and lowers prosperity. Wardens, your hero and soldiers hunt them. When a gang is wiped out, its stash goes to the victor and it tries to regroup.');
   concept('Pirates and smugglers',
@@ -187,7 +197,7 @@
   concept('Allies, guards and good folk',
     'The good folk are the towns, their wardens, hunters and wagons, the four guard ships and the great ships and escorts. They fight bandits, pirates and, if they see them, your outlaws. They never fight you or Ember House openly.');
   concept('Outlaws',
-    'Privateers and Outlaws are yours but wanted. They only attack the rival: its boats, wagons, and the house itself. They are hunted by wardens, guard ships and escorts when seen, though your own guards ignore them. They are costly and often sunk, so use them to hurt the rival rather than to earn silver.');
+    'Privateers and Outlaws are yours but wanted. They only attack the rival houses: their boats, wagons, and the houses themselves (never the keep). They are hunted by wardens, guard ships and escorts when seen, though your own guards ignore them. They are costly and often sunk, so use them to hurt the rival rather than to earn silver.');
   concept('The steward\'s works',
     'Roads (4 silver per hex) join places that are far apart by road. Lighthouse levels (60, 100 silver) extend the light by 2 hexes each. Producer levels (50, 90 silver) add 1 to what a farm, pasture, mine, mill or pit makes each time. Anything improved is a target: vandals may strike when nothing guards it.');
   concept('Seasons',

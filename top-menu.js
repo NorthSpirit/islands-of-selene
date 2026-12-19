@@ -1,10 +1,13 @@
 // The button bar. It only reports what was pressed.
 class TopMenu extends HTMLElement {
   connectedCallback() {
-    const buttons = { in: 'Zoom in', out: 'Zoom out', home: 'Back to start', clear: 'Clear selection', save: 'Save', load: 'Load', export: 'Export', import: 'Import', manual: 'Manual', end: 'End turn' };
-    this.innerHTML = Object.entries(buttons)
-      .map(([action, label]) => `<button data-action="${action}">${label}</button>`)
-      .join('');
+    const btn = (action, label, title) => `<button data-action="${action}"${title ? ` title="${title}" aria-label="${title}"` : ''}>${label}</button>`;
+    // The everyday buttons stay out; the rest fold away behind Menu.
+    this.innerHTML = `<span class="zoom">${btn('in', '+', 'Zoom in')}${btn('out', '\u2212', 'Zoom out')}</span>`
+      + btn('home', 'Back to start') + btn('clear', 'Clear selection') + btn('trouble', 'Nearest trouble')
+      + `<span class="menu"><button class="toggle" aria-haspopup="true">Menu \u2630</button><span class="drop" hidden>`
+      + [['customize', 'Customize'], ['save', 'Save'], ['load', 'Load'], ['export', 'Export'], ['import', 'Import'], ['manual', 'Manual']].map(([a, l]) => btn(a, l)).join('')
+      + `</span></span>` + btn('end', 'End turn');
     // Silver and crew places are always in view, just before End turn.
     const end = this.querySelector('[data-action=end]'), right = document.createElement('span');
     right.className = 'right';
@@ -14,10 +17,19 @@ class TopMenu extends HTMLElement {
     this.file.onchange = () => { const f = this.file.files[0]; this.file.value = ''; if (f) this.dispatchEvent(new CustomEvent('file', { detail: f })); };
     end.replaceWith(right);
     right.append(end);
+    const drop = this.querySelector('.drop');
+    const close = () => { drop.hidden = true; };
     this.onclick = e => {
+      if (e.target.closest('.toggle')) { drop.hidden = !drop.hidden; return; }
       const action = e.target.dataset.action;
-      if (action) this.dispatchEvent(new CustomEvent('action', { detail: action }));
+      if (action) {
+        if (drop.contains(e.target)) close();
+        this.dispatchEvent(new CustomEvent('action', { detail: action }));
+      }
     };
+    // Tapping anywhere else, or pressing Escape, folds the menu away.
+    document.addEventListener('click', e => { if (!this.querySelector('.menu').contains(e.target)) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   }
   // A short message beside the purse, for saving and loading.
   toast(text) {
@@ -42,7 +54,7 @@ class TopMenu extends HTMLElement {
     button.textContent = on ? 'Stop moving hero' : 'Move hero';
   }
   set purse({ silver, used, cap, rep }) {
-    this.querySelector('.purse').textContent = `Silver: ${silver} · Crew: ${used}/${cap}` + (rep ? ` · Standing: ${rep.you} v ${rep.rival}` : '');
+    this.querySelector('.purse').textContent = `Silver: ${silver} · Crew: ${used}/${cap}` + (rep ? ` · Standing: ${rep.you} v ${rep.rival}${rep.leader ? ' (' + rep.leader + ')' : ''}` : '');
   }
 }
 customElements.define('top-menu', TopMenu);

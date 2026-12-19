@@ -1,6 +1,6 @@
 // Saving and loading. The whole world is flattened into plain JSON (shared references kept, so two things
 // that point at the same unit or hex still do afterwards) and rebuilt the same way.
-const SAVE_FORMAT = 2; // 2: the larger map
+const SAVE_FORMAT = 3; // 3: four rival houses (2: the larger map)
 const SAVE_CLASSES = { World, Economy };
 
 function packWorld(world) {

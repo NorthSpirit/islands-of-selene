@@ -46,6 +46,8 @@ Object.assign(World.prototype, {
     const xp = u.xp || 0;
     let level = 1;
     XP_AT.forEach((need, i) => { if (xp >= need) level = i + 1; });
+    // The hero's health grows with his level.
+    if (u.type === 'hero') MAX.hero = LIFE.hero + HERO_FIGHT.healthPerLevel[level - 1];
     return level;
   },
   rank(u) {
@@ -59,9 +61,10 @@ Object.assign(World.prototype, {
   },
   train(u, n) {
     if (!u || !n || u.gone || !TRAINED.has(u.type)) return;
-    const before = this.skill(u);
+    const before = this.skill(u), healthBefore = MAX.hero;
     u.xp = (u.xp || 0) + n;
     const after = this.skill(u);
+    if (u.type === 'hero' && MAX.hero > healthBefore && !u.sunk) u.hull += MAX.hero - healthBefore;
     if (after > before) {
       u.goal = `has become ${RANKS[after - 1].toLowerCase()}`;
       if (u.mine && this.note) this.note(`${this.called(u)}, your ${u.type}, is now ${RANKS[after - 1]} (level ${after}).`);

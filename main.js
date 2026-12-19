@@ -2,12 +2,15 @@
 const menu = document.querySelector('top-menu');
 const field = document.querySelector('hex-field');
 const info = document.querySelector('info-panel');
+const dialog = document.querySelector('customize-dialog');
 
 const actions = {
   in: () => field.zoomIn(),
   out: () => field.zoomOut(),
   home: () => field.home(),
   clear: () => field.clearSelection(),
+  trouble: () => menu.toast(field.trouble()),
+  customize: () => dialog.show(field.customState()),
   end: () => field.endTurn(),
   manual: () => window.open('manual.html', '_blank'),
   save: () => {
@@ -51,6 +54,11 @@ menu.addEventListener('file', async e => {
   }
 });
 
+dialog.addEventListener('apply', e => {
+  field.customize(e.detail);
+  keep('selene-custom', field.custom);
+  menu.toast('Done.');
+});
 info.addEventListener('build', e => field.build(e.detail));
 info.addEventListener('follow', e => field.follow(e.detail));
 info.addEventListener('craft', e => field.setSlot(...e.detail));
@@ -59,7 +67,7 @@ info.addEventListener('dismiss', e => field.dismiss(e.detail));
 field.addEventListener('hero', e => menu.moving = e.detail);
 info.addEventListener('order', e => field.setOrder(...e.detail));
 menu.addEventListener('action', e => actions[e.detail]());
-field.addEventListener('load', e => { info.size = e.detail; });
+field.addEventListener('load', e => { info.size = e.detail; field.customize(recall('selene-custom')); });
 field.addEventListener('turn', e => {
   info.sea = field.seaText ? field.seaText() : '';
   info.turn = e.detail;

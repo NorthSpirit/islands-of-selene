@@ -60,63 +60,85 @@ Object.assign(World.prototype, {
 });
 
 // ---- Standing in the towns ----
-// You and Ember House each have a name among the good folk. Whoever is better liked is paid up to a quarter
-// more by the towns, and the other up to a quarter less.
-const REP = { start: 50, swing: 60, cap: .25, local: .18, global: .07, pull: .08, house: 60 };
+// You and each rival house have a name among the good folk. Whoever is better liked than the best of the others is
+// paid up to a quarter more by the towns, and a party trailing the leader is paid less.
+const REP = { start: 50, swing: 80, cap: .25, local: .10, global: .04, pull: .08, house: 60, home: 12 };
 // Each town keeps its own opinion. What a town pays is mostly its own opinion (up to 18%), plus a smaller push
 // (up to 7%) from the average of all of them. News spreads: a deed done near one town is felt a little in the others.
 
 Object.assign(World.prototype, {
   setUpRep() {
-    this.rep = { you: REP.start, rival: REP.start }; // The average of all the towns.
+    const keys = this.partyKeys();
+    this.rep = Object.fromEntries(keys.map(k => [k, REP.start])); // The average of all the towns.
     // Marby has always favoured you and Aldby Ember House; opinion drifts back toward that, not toward the middle.
-    const lean = { Marby: [70, 35], Aldby: [35, 70] };
+    const lean = { Marby: { you: 70, rival: 35 }, Aldby: { you: 35, rival: 70 } };
     this.townRep = new Map(this.towns.map(t => {
-      const [you, rival] = lean[Object.keys(lean).find(n => this.nameOf(t.at).endsWith(n))] || [REP.start, REP.start];
-      return [t.at.join(','), { you, rival, base: { you, rival } }];
+      const named = lean[Object.keys(lean).find(n => this.nameOf(t.at).endsWith(n))];
+      const r = {};
+      for (const k of keys) r[k] = named && named[k] !== undefined ? named[k] : REP.start;
+      // A house is a little better liked in the town nearest its door.
+      if (!named) for (const h of this.liveHouses()) if (this.townNear(h.at) === t) r[HOUSES[h.id].key] += REP.home;
+      r.base = { ...r };
+      return [t.at.join(','), r];
     }));
+    // A closed house holds the town beside it for good.
+    for (const h of this.houses) if (HOUSES[h.id].closed) {
+      const r = this.townRep.get(this.townNear(h.at).at.join(','));
+      r.closed = h.id;
+    }
     this.refreshRep();
     this.repLog = [];
-    if (this.rivalHouse) {
-      this.economy.at(this.rivalHouse).silver = REP.house;
-      this.rivalHire('wagon');
-      this.rivalHire('wagon');
-      this.rivalHire('boat');
-    }
+    for (const h of this.houses) this.houseStart(h);
   },
-  // Ember House runs wagons and boats of its own, and sells into the same towns, so the glut is shared.
-  rivalHire(type) {
-    const house = this.rivalHouse, pos = type === 'wagon' ? house : this.neighbours(house).find(p => this.isWater(p));
+  houseStart(h) {
+    const cfg = HOUSES[h.id];
+    this.economy.at(h.at).silver = REP.house;
+    for (let i = 0; i < cfg.wagons; i++) this.rivalHire('wagon', h);
+    for (let i = 0; i < cfg.boats; i++) this.rivalHire('boat', h);
+    if (cfg.closed && this.keepGarrison) this.keepGarrison(h);
+  },
+  // A house runs wagons and boats of its own, and sells into the same towns, so the glut is shared.
+  rivalHire(type, house) {
+    const cfg = HOUSES[house.id], pos = type === 'wagon' ? house.at : this.neighbours(house.at).find(p => this.isWater(p));
     if (!pos) return;
-    this.units.push({ type, rival: true, name: '(Ember House)', goal: 'awaiting goods', hold: {}, pos, berth: pos, trail: [pos],
+    this.units.push({ type, rival: true, house: house.id, name: `(${cfg.name})`, goal: 'awaiting goods', hold: {}, pos, berth: pos, trail: [pos],
       path: [], trip: null, rest: 0, hull: MAX[type] });
   },
-  rivalGrow() {
-    const house = this.economy.at(this.rivalHouse), mine = t => this.units.filter(u => u.rival && u.type === t && !u.gone).length;
-    if (house.silver > 120 && mine('wagon') < 3) { house.silver -= 40; this.rivalHire('wagon'); }
-    else if (house.silver > 150 && mine('boat') < 2) { house.silver -= 60; this.rivalHire('boat'); }
+  rivalGrow(house) {
+    const cfg = HOUSES[house.id], stock = this.economy.at(house.at);
+    const mine = t => this.units.filter(u => u.house === house.id && u.type === t && !u.gone).length;
+    if (stock.silver > 120 && mine('wagon') < cfg.wagonMax) { stock.silver -= 40; this.rivalHire('wagon', house); }
+    else if (stock.silver > 150 && mine('boat') < cfg.boatMax) { stock.silver -= 60; this.rivalHire('boat', house); }
   },
-  // What a town pays Ember House, with the same market and the same glut as yours.
-  rivalQuote(town, good) {
-    return this.rate(town) * this.mood(town, good) * Math.max(.4, 1 - this.gluted(town, good) / GLUT) * this.repMult('rival', town);
+  // What a town pays a house, with the same market and the same glut as yours.
+  rivalQuote(town, good, house) {
+    return this.rate(town) * this.mood(town, good) * Math.max(.4, 1 - this.gluted(town, good) / GLUT) * this.repMult(HOUSES[house.id].key, town);
   },
   rivalSell(u, town) {
-    const store = this.economy.at(town.at), purse = this.economy.at(this.rivalHouse);
-    let earned = 0;
+    const house = this.houseOf(u), cfg = HOUSES[house.id];
+    const store = this.economy.at(town.at), purse = this.economy.at(house.at);
+    let earned = 0, sold = 0;
     for (const good of Object.keys(u.hold).filter(g => g !== 'silver')) {
-      const price = PRICE[good] * this.rivalQuote(town, good);
+      const price = PRICE[good] * this.rivalQuote(town, good, house);
       const n = this.economy.move(u.hold, store, good, Math.floor((store.silver || 0) / price));
-      this.flood(town, good, n);
+      this.flood(town, good, cfg.fair ? n / 2 : n); // A fair trader does not flood the market.
       earned += this.economy.move(store, purse, 'silver', Math.round(n * price));
+      sold += n;
+    }
+    // Fair trade lifts the town and is remembered for it.
+    if (cfg.fair && sold) {
+      this.economy.prosper(town.at, 1);
+      this.gain(cfg.key, .3, 'fair dealing', town.at);
     }
     return earned;
   },
   rivalTrade(u) {
-    const house = this.rivalHouse, stock = this.economy.at(house), wagon = u.type === 'wagon';
+    const house = this.houseOf(u), cfg = HOUSES[house.id], stock = this.economy.at(house.at), wagon = u.type === 'wagon';
+    const hat = house.at;
     const load = wagon ? HIRE.wagon.load : HIRE.boat.load;
     const next = wagon ? p => this.roadFrom(p) : p => this.water(p);
     const go = goal => {
-      const route = this.path(u.pos, goal, next), speed = wagon ? 4 : this.pace(u, SPEED.boat);
+      const route = this.path(u.pos, goal, next), speed = wagon ? 4 : this.pace(u, SPEED.boat) + (cfg.fast || 0);
       for (let i = 0; i < speed && i < route.length && !u.ford; i++) this.move(u, route[i]);
       return route.length;
     };
@@ -124,17 +146,19 @@ Object.assign(World.prototype, {
     const harbourOf = town => this.harbours.find(h => this.townBy(h) === town);
     const arrived = town => wagon ? u.pos.join(',') === town.door.join(',') : this.distance(u.pos, harbourOf(town)) <= 1;
     if (!u.trip) {
-      if (!home(u.pos)) { go(home); u.goal = 'heading back to Ember House'; return; }
+      if (!home(u.pos)) { go(home); u.goal = `heading back to ${cfg.name}`; return; }
       for (const good of Object.keys(u.hold)) this.economy.move(u.hold, stock, good, u.hold[good]);
-      // The richest sale on offer: a town that can pay, in goods the house has.
-      const towns = wagon ? this.towns.filter(t => this.network.get(t.door.join(',')) === this.network.get(house.join(',')))
-        : [...new Set(this.harbours.map(h => this.townBy(h)))];
+      // The richest sale on offer: a town that can pay, in goods the house has. A closed house sells only to its own town;
+      // the others keep out of the closed town.
+      const open = t => cfg.closed ? this.closedTown(t) : !this.closedTown(t);
+      const towns = (wagon ? this.towns.filter(t => this.network.get(t.door.join(',')) === this.network.get(hat.join(',')))
+        : [...new Set(this.harbours.map(h => this.townBy(h)))]).filter(open);
       let best = null;
       for (const town of towns) {
         for (const good of Object.keys(PRICE)) {
           const n = Math.min(load, stock[good] || 0);
           if (!n || good === 'silver') continue;
-          const value = Math.min(n * PRICE[good] * this.rivalQuote(town, good), this.economy.at(town.at).silver || 0) / (1 + this.distance(u.pos, town.door) / 25);
+          const value = Math.min(n * PRICE[good] * this.rivalQuote(town, good, house), this.economy.at(town.at).silver || 0) / (1 + this.distance(u.pos, town.door) / 25);
           if (!best || value > best.value) best = { town, good, n, value };
         }
       }
@@ -153,13 +177,18 @@ Object.assign(World.prototype, {
   },
 
   // 1 is usual; 1.2 means the towns pay a fifth more. With a town: its own opinion plus the wider one.
+  // Each party is measured against the best of the others.
   repMult(who, town) {
-    if (!this.rep) return 1;
-    const sign = who === 'you' ? 1 : -1, clamp = (v, c) => Math.max(-c, Math.min(c, v));
-    const wide = sign * (this.rep.you - this.rep.rival) / (REP.swing / 2);
+    const keys = this.rep ? this.partyKeys() : [];
+    if (keys.length < 2 || !keys.includes(who)) return 1;
+    const clamp = (v, c) => Math.max(-c, Math.min(c, v));
+    // The others, weighted towards the strongest of them.
+    const rest = src => { const o = keys.filter(k => k !== who).map(k => src[k]); return Math.max(...o) * .3 + o.reduce((a, b) => a + b, 0) / o.length * .7; };
+    const wide = (this.rep[who] - rest(this.rep)) / (REP.swing / 2);
     const mine = town && this.townRep.get(town.at.join(','));
+    if (mine && mine.closed) return 1;
     if (!mine) return 1 + clamp(wide, REP.cap);
-    return 1 + clamp(sign * (mine.you - mine.rival) / REP.swing, REP.local) + clamp(wide, REP.global);
+    return 1 + clamp((mine[who] - rest(mine)) / REP.swing, REP.local) + clamp(wide, REP.global);
   },
   townNear(p) {
     let best = null, d = 1e9;
@@ -175,21 +204,28 @@ Object.assign(World.prototype, {
   },
   // A deed at a place: the nearest town feels all of it, the rest a fading share. No place: every town alike.
   gain(who, n, why, at) {
-    if (!this.rep || !n) return;
+    if (!this.rep || !n || !this.partyKeys().includes(who)) return;
     const home = at ? this.townNear(at) : null;
+    const keys = this.partyKeys();
     for (const t of this.towns) {
-      const w = !home ? 1 : t === home ? 1 : Math.max(.1, .5 - this.distance(t.at, home.at) / 60);
       const r = this.townRep.get(t.at.join(','));
+      if (r.closed) continue;
+      const w = !home ? 1 : t === home ? 1 : Math.max(.1, .5 - this.distance(t.at, home.at) / 60);
       // A town you are losing notices the effort more.
-      const hearing = who === 'you' && n > 0 && r.you < r.rival ? 1.4 : 1;
-      r[who] = Math.max(0, Math.min(100, r[who] + n * w * hearing));
+      const behind = who === 'you' && keys.some(k => k !== 'you' && r[k] > r.you);
+      r[who] = Math.max(0, Math.min(100, r[who] + n * w * (n > 0 && behind ? 1.4 : 1)));
     }
     this.refreshRep();
-    if (Math.abs(n) >= 1) this.repLog.push({ turn: this.turn, text: `${who === 'you' ? 'You' : 'Ember House'} ${n > 0 ? '+' : '\u2212'}${Math.abs(n)}${home ? ' in ' + this.nameOf(home.at) : ''}: ${why}.` });
+    if (Math.abs(n) >= 1) this.repLog.push({ turn: this.turn, text: `${this.partyName(who)} ${n > 0 ? '+' : '\u2212'}${Math.abs(n)}${home ? ' in ' + this.nameOf(home.at) : ''}: ${why}.` });
     if (this.repLog.length > 12) this.repLog.shift();
   },
   refreshRep() {
-    for (const who of ['you', 'rival']) this.rep[who] = [...this.townRep.values()].reduce((a, r) => a + r[who], 0) / Math.max(1, this.townRep.size);
+    const open = [...this.townRep.values()].filter(r => !r.closed);
+    for (const k of Object.keys(this.rep)) this.rep[k] = open.reduce((a, r) => a + (r[k] ?? REP.start), 0) / Math.max(1, open.length);
+    // The strongest house, for the top bar.
+    const best = this.liveHouses().map(h => [HOUSES[h.id].key, this.rep[HOUSES[h.id].key]]).sort((a, b) => b[1] - a[1])[0];
+    this.rep.best = best ? best[1] : 0;
+    this.rep.leader = best ? this.partyName(best[0]) : '';
   },
   // Slaying a Jackal is public news: the guards' glory, and the house's shame.
   repOnKill(victim, attacker) {
@@ -199,44 +235,64 @@ Object.assign(World.prototype, {
     else if (attacker.mine && attacker.type === 'warden') this.gain('you', 3, 'you brought a bandit to justice', attacker.pos);
   },
   rivalTurn() {
-    if (!this.rep || !this.rivalHouse) return;
+    if (!this.rep || !this.houses.length) return;
+    const keys = this.partyKeys();
     const scores = this.towns.map(t => this.economy.score(t.at));
     const prosperity = scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length) / 100;
-    const house = this.economy.at(this.rivalHouse);
-    house.silver = (house.silver || 0) + Math.round((3 + 5 * prosperity) * this.repMult('rival')); // Other dealings, besides the wagons and boats.
-    this.rivalGrow();
-    // Opinion drifts back to the middle, and the house campaigns harder when it is behind.
-    // It campaigns with what it can afford, harder where it is behind, and most near its own house.
+    // Opinion drifts back to the middle.
     for (const t of this.towns) {
       const r = this.townRep.get(t.at.join(','));
-      for (const who of ['you', 'rival']) r[who] += (r.base[who] - r[who]) * REP.pull;
+      if (r.closed) continue;
+      for (const k of keys) r[k] += ((r.base[k] ?? REP.start) - r[k]) * REP.pull;
     }
-    // Each round it works on four towns, favouring the ones near home, with the effort of all of them.
-    const near = t => Math.max(.6, 1 - this.distance(t.at, this.rivalHouse) / 100);
-    const focus = this.towns.map(t => ({ t, k: Math.random() + near(t) * .5 })).sort((x, y) => y.k - x.k).slice(0, 4);
-    for (const { t } of focus) {
-      const r = this.townRep.get(t.at.join(','));
-      r.rival = Math.min(100, r.rival + (this.towns.length / 5) * near(t) * (1 + Math.min(1.5, (house.silver || 0) / 300) + (r.rival < r.you ? .5 : 0)));
+    for (const house of this.houses) {
+      if (!house.on) continue;
+      const cfg = HOUSES[house.id], stock = this.economy.at(house.at);
+      // Other dealings, besides the wagons and boats.
+      stock.silver = (stock.silver || 0) + Math.round((3 + 5 * prosperity) * (cfg.closed ? 1 : this.repMult(cfg.key)));
+      this.rivalGrow(house);
+      if (cfg.closed) continue;
+      // It campaigns with what it can afford, harder where it is behind, and most near its own house;
+      // each house favours the towns that suit its theme.
+      const near = t => Math.max(.6, 1 - this.distance(t.at, house.at) / 100);
+      const theme = t => (cfg.coastal && this.harbours.some(h => this.townBy(h) === t) ? .6 : 0) + (cfg.fair && this.economy.hungry.has(t.at.join(',')) ? .8 : 0);
+      const focus = this.towns.filter(t => !this.closedTown(t)).map(t => ({ t, k: Math.random() + near(t) * .5 + theme(t) })).sort((x, y) => y.k - x.k).slice(0, cfg.focus);
+      for (const { t } of focus) {
+        const r = this.townRep.get(t.at.join(','));
+        r[cfg.key] = Math.min(100, r[cfg.key] + cfg.scale * (this.towns.length / 5) * near(t) * (1 + Math.min(1.5, (stock.silver || 0) / 300) + (r[cfg.key] < r.you ? .5 : 0)));
+      }
     }
     this.refreshRep();
   },
-  // Roof colour for a town: grey when even, greener where you are liked more, orange where the rival is.
+  // Roof colour for a town: grey when even, greener where you are liked more, in a house's colour where it leads.
   roofOf(p) {
     const r = this.townRepAt && this.townRepAt(p);
     if (!r) return null;
-    const d = Math.max(-1, Math.min(1, (r.you - r.rival) / 30)), mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-    const c = mix([154, 143, 132], d >= 0 ? [31, 176, 79] : [240, 138, 36], Math.abs(d));
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    if (r.closed) return `rgb(${rgbOf(HOUSES[r.closed].colour)})`;
+    const rivals = this.liveHouses().map(h => [HOUSES[h.id].key, HOUSES[h.id].colour]);
+    const top = rivals.sort((a, b) => r[b[0]] - r[a[0]])[0];
+    const d = Math.max(-1, Math.min(1, (r.you - (top ? r[top[0]] : 0)) / 30));
+    const c = mix([154, 143, 132], d >= 0 ? (typeof TEAM !== 'undefined' ? TEAM.rgb : [31, 176, 79]) : rgbOf(top[1]), Math.abs(d));
     return `rgb(${c})`;
   },
   standingReport() {
     if (!this.rep) return null;
-    const pct = m => Math.round((m - 1) * 100);
+    const keys = this.partyKeys(), open = this.towns.filter(t => !this.closedTown(t));
+    // What the towns pay a party on average: the mean of each town's own multiplier.
+    const pays = key => Math.round((open.reduce((a, t) => a + this.repMult(key, t), 0) / Math.max(1, open.length) - 1) * 100);
+    const leads = key => open.map(t => {
+      const r = this.townRep.get(t.at.join(','));
+      return { name: this.nameOf(t.at), d: r[key] - Math.max(...keys.filter(k => k !== key).map(k => r[k])) };
+    }).filter(x => x.d >= 3).sort((a, b) => b.d - a.d).slice(0, 3).map(x => `${x.name} (+${Math.round(x.d)})`);
+    const parties = [
+      { key: 'you', name: 'You', colour: typeof TEAM !== 'undefined' ? TEAM.light : '#1fd15a', score: Math.round(this.rep.you), pays: pays('you'), leads: leads('you') },
+      ...this.liveHouses().map(h => ({ key: HOUSES[h.id].key, name: HOUSES[h.id].name, colour: HOUSES[h.id].colour, score: Math.round(this.rep[HOUSES[h.id].key]),
+        pays: pays(HOUSES[h.id].key), leads: leads(HOUSES[h.id].key), wealth: Math.round(this.economy.at(h.at).silver || 0) })),
+    ];
     return {
-      you: Math.round(this.rep.you), rival: Math.round(this.rep.rival),
-      youPays: pct(this.repMult('you')), rivalPays: pct(this.repMult('rival')),
-      wealth: Math.round(this.economy.at(this.rivalHouse || this.mansion).silver || 0),
-      leads: ['you', 'rival'].map(who => this.towns.map(t => ({ name: this.nameOf(t.at), d: this.townRep.get(t.at.join(','))[who] - this.townRep.get(t.at.join(','))[who === 'you' ? 'rival' : 'you'] }))
-        .filter(x => x.d >= 3).sort((a, b) => b.d - a.d).slice(0, 3).map(x => `${x.name} (+${Math.round(x.d)})`)),
+      you: parties[0].score, rival: Math.round(this.rep.best), leader: this.rep.leader,
+      parties,
       log: this.repLog.slice(-4).reverse().map(l => `Turn ${l.turn}: ${l.text}`),
     };
   },
@@ -257,9 +313,12 @@ Object.assign(World.prototype, {
       return u.rival ? this.rivalTrade(u) : sail.call(this, u);
     },
     eventTick() {
-      if (this.rivalHouse && this.turn % 2 === 0) { // The house works its own land.
-        const stock = this.economy.at(this.rivalHouse);
-        for (const good of ['food', 'wood', 'ore']) stock[good] = Math.min(20, (stock[good] || 0) + 1);
+      if (this.turn % 2 === 0) { // The houses work their own land.
+        for (const h of this.houses) {
+          if (!h.on) continue;
+          const stock = this.economy.at(h.at);
+          for (const good of HOUSES[h.id].goods) stock[good] = Math.min(20, (stock[good] || 0) + 1);
+        }
       }
       if (this.turn % 10 === 0) this.rivalTurn();
       eventTick.call(this);
@@ -269,18 +328,31 @@ Object.assign(World.prototype, {
       if (town && this.townRep) {
         const lines = goodsAt.call(this, p), r = this.townRep.get(town.at.join(',')), pct = m => Math.round((m - 1) * 100);
         const sign = n => (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n);
-        return Array.isArray(lines)
-          ? [...lines, `Standing here: you ${Math.round(r.you)}, Ember House ${Math.round(r.rival)}. This town pays you ${sign(pct(this.repMult('you', town)))}% and the rival ${sign(pct(this.repMult('rival', town)))}%.`]
-          : lines;
+        if (!Array.isArray(lines)) return lines;
+        if (r.closed) return [...lines, `Closed town: held by ${HOUSES[r.closed].name}. Its guards turn away every other house and you.`];
+        const who = ['you', ...this.liveHouses().map(h => HOUSES[h.id].key)];
+        const text = who.map(k => `${k === 'you' ? 'you' : HOUSES[this.houseByKey(k).id].short} ${Math.round(r[k])}`).join(', ');
+        return [...lines, `Standing here: ${text}. This town pays you ${sign(pct(this.repMult('you', town)))}%.`];
       }
       if (this.cell(p).structure !== 'rival mansion') return goodsAt.call(this, p);
-      const s = this.standingReport();
-      const den = this.hideouts.find(h => h.gang === RIVAL);
-      return [
-        `Home of Ember House, your rival. It pays the ${RIVAL}${den ? '' : ' (who are out of hiding just now)'} to make trouble for you.`,
-        `Wealth: ${s.wealth} silver. Fleet: ${this.units.filter(u => u.rival && u.type === 'wagon' && !u.gone).length} wagons, ${this.units.filter(u => u.rival && u.type === 'boat' && !u.gone).length} boats, selling into the same towns as you.`,
-        `Standing in the towns: ${s.rival} against your ${s.you}. The towns pay it ${s.rivalPays >= 0 ? '+' : ''}${s.rivalPays}%.`,
-      ];
+      const house = this.houses.find(h => h.at[0] === p[0] && h.at[1] === p[1]);
+      if (!house) return goodsAt.call(this, p);
+      const cfg = HOUSES[house.id], stock = this.economy.at(house.at);
+      const fleet = `${this.units.filter(u => u.house === house.id && u.type === 'wagon' && !u.gone).length} wagons, ${this.units.filter(u => u.house === house.id && u.type === 'boat' && !u.gone).length} boats`;
+      const lines = [];
+      if (!house.on) return [`Home of ${cfg.name}, which is out of the game.`];
+      if (house.id === 'ember') {
+        const den = this.hideouts.find(h => h.gang === RIVAL);
+        lines.push(`Home of Ember House, your rival. It pays the ${RIVAL}${den ? '' : ' (who are out of hiding just now)'} to make trouble for you.`);
+      } else if (house.id === 'tide') lines.push('Home of Tidewater House, a house of the sea. Its fast boats carry fish and oil to every harbour.');
+      else if (house.id === 'fair') lines.push('Home of Fairhand House. It deals fairly: its sales do not flood the markets and leave a town better off, and the folk love it for that.');
+      else lines.push('Greywall Keep. It holds the town beside it for itself, and its guards, on land and sea, drive off other houses and you alike.');
+      lines.push(`Wealth: ${Math.round(stock.silver || 0)} silver. Fleet: ${fleet}.`);
+      if (!cfg.closed) {
+        const s = this.standingReport(), mine = s.parties.find(x => x.key === cfg.key);
+        lines.push(`Standing in the towns: ${mine.score} against your ${s.you}. The towns pay it ${mine.pays >= 0 ? '+' : ''}${mine.pays}%.`);
+      }
+      return lines;
     },
   });
 })();

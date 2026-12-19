@@ -1,17 +1,33 @@
 // Draws one unit, centred on x, y. R is the hex radius.
 const GANG_LOOK = { 'Red Foxes': '#d63b2f', 'Violet Crows': '#8a3fc2', 'Yellow Adders': '#f0c419', 'Teal Stoats': '#1aa6a0', 'Ember Jackals': '#f08a24' };
+// Your team colour: the main shade, a lighter one for shields and pips, and its rgb for town roofs.
+const TEAM = { main: '#1f9d55', light: '#1fd15a', rgb: [31, 176, 79] };
+function setTeam(hex) {
+  const n = parseInt(hex.slice(1), 16), rgb = [n >> 16, (n >> 8) & 255, n & 255];
+  const lift = rgb.map(v => Math.min(255, Math.round(v + (255 - v) * .3)));
+  TEAM.main = hex;
+  TEAM.light = '#' + lift.map(v => v.toString(16).padStart(2, '0')).join('');
+  TEAM.rgb = rgb;
+}
 // Whose side a unit is on, for shields and the information panel: [kind, colour].
 function unitFaction(u) {
-  if (u.mine || u.type === 'hero') return ['mine', '#1fd15a'];
+  if (u.mine || u.type === 'hero') return ['mine', TEAM.light];
   if (u.captor) return ['pirates', '#1c1c1e'];
-  if (u.rival) return ['civil', '#f08a24'];
+  if (u.rival) return ['civil', typeof u.rival === 'string' ? u.rival : '#f08a24'];
   if (u.gang) return ['gang:' + u.gang, GANG_LOOK[u.gang] || '#888'];
   if (['pirate ship', 'raider', 'skiff', 'smuggler'].includes(u.type)) return ['pirates', '#1c1c1e'];
   if (['guard ship', 'escort', 'warden'].includes(u.type)) return ['guard', '#2457a6'];
   if (['wagon', 'hunter', 'boat', 'fishing boat', 'whaler', 'great ship'].includes(u.type)) return ['civil', '#59a9e8'];
   return ['other', '#8a8f98'];
 }
+// A darker (or, above 1, lighter) version of a colour.
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0')).join('');
+}
 function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
+  let kind = '';
+  if (type === 'bandit' && String(name).includes('|')) [name, kind] = name.split('|');
   const s = R / 28;
   const shape = (color, points) => {
     g.beginPath();
@@ -97,13 +113,13 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
   } else if (type === 'hero' && afloat) {
     shape('#7a4a20', [[-17, 4], [17, 4], [11, 14], [-11, 14]]);
     line('#2e1f10', 2, [[0, 4], [0, -19]]);
-    shape('#1f9d55', [[2, -18], [16, 1], [2, 1]]);
+    shape(TEAM.main, [[2, -18], [16, 1], [2, 1]]);
     shape('#ffd21f', [[-2, -15], [-13, 1], [-2, 1]]);
   } else if (type === 'hero') {
     line('#2b2b30', 3.5, [[-3, 6], [-5, 14]]);
     line('#2b2b30', 3.5, [[3, 6], [5, 14]]);
     shape('#12663a', [[-13, 10], [-5, -6], [2, -6], [0, 10]]);
-    shape('#1f9d55', [[-7, 9], [-4, -7], [5, -7], [8, 9]]);
+    shape(TEAM.main, [[-7, 9], [-4, -7], [5, -7], [8, 9]]);
     line('#ffd21f', 2, [[-5, 2], [6, 2]]);
     dot(0, -10, 5, '#e8b98f');
     line('#e8e8e8', 3, [[10, 8], [15, -14]]);
@@ -111,7 +127,7 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
   } else if (type === 'privateer') {
     shape('#16301f', [[-19, 3], [20, 1], [13, 14], [-13, 14]]);
     line('#2e1f10', 2.5, [[0, -17], [0, 3]]);
-    shape('#1f9d55', [[2, -17], [16, 1], [2, 1]]);
+    shape(TEAM.main, [[2, -17], [16, 1], [2, 1]]);
     shape('#16301f', [[-2, -13], [-13, 1], [-2, 1]]);
     line('#ffd21f', 2, [[-14, 8], [14, 8]]);
     line('#2e1f10', 1.5, [[0, -17], [0, -26]]);
@@ -121,7 +137,7 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     line('#222', 3, [[-3, 6], [-5, 13]]);
     line('#222', 3, [[3, 6], [5, 13]]);
     shape('#2c3a2e', [[-8, 8], [0, -7], [8, 8]]);
-    shape('#1f9d55', [[-5, -4], [5, -4], [0, 3]]);
+    shape(TEAM.main, [[-5, -4], [5, -4], [0, 3]]);
     dot(0, -8, 5, '#e8b98f');
     shape('#222', [[-5, -8], [5, -8], [4, -5], [-4, -5]]);
     shape('#16301f', [[-8, -10], [0, -19], [8, -10]]);
@@ -203,6 +219,32 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     shape('#4d6f8c', [[-3, -6], [1, -15], [5, -5]]);
     shape('#4d6f8c', [[-12, 3], [-18, 11], [-9, 9]]);
     shape('#4d6f8c', [[10, -1], [18, 4], [11, 5]]);
+  } else if (type === 'bandit' && kind === 'rider') {
+    const colour = GANG_LOOK[name];
+    // A rider on a lean horse.
+    line('#4a3220', 3, [[-12, 6], [-14, 14]]); line('#4a3220', 3, [[-5, 7], [-6, 14]]);
+    line('#4a3220', 3, [[7, 7], [8, 14]]); line('#4a3220', 3, [[13, 6], [15, 13]]);
+    shape('#7a5230', [[-15, -1], [14, -1], [14, 8], [-15, 8]]);
+    shape('#7a5230', [[10, -1], [17, -9], [21, -6], [14, 2]]);
+    line('#2b1d10', 2, [[-15, 1], [-20, 7]]);
+    shape(colour, [[-6, -1], [-2, -11], [3, -11], [6, -1]]);
+    dot(0, -14, 4.5, '#e8b98f');
+    shape('#222', [[-4, -15], [4, -15], [3, -12], [-3, -12]]);
+    shape(colour, [[-6, -16], [0, -22], [6, -16]]);
+    line('#c9ced4', 2, [[6, -4], [14, -12]]);
+  } else if (type === 'bandit' && kind === 'toll') {
+    const colour = GANG_LOOK[name];
+    // A tollman with a rope across the road and a purse.
+    line('#222', 3, [[-3, 6], [-5, 13]]);
+    line('#222', 3, [[3, 6], [5, 13]]);
+    shape(colour, [[-8, 8], [-6, -5], [6, -5], [8, 8]]);
+    dot(0, -9, 4.5, '#e8b98f');
+    shape(colour, [[-8, -11], [0, -19], [8, -11]]);
+    line('#8a6a3a', 2, [[-18, 2], [-9, -1]]);
+    line('#8a6a3a', 2, [[9, -1], [18, 2]]);
+    line('#8a6a3a', 3, [[-18, -8], [-18, 12]]);
+    line('#8a6a3a', 3, [[18, -8], [18, 12]]);
+    dot(0, 3, 3, '#e0b84c');
   } else if (type === 'bandit') {
     const colour = GANG_LOOK[name];
     line('#222', 3, [[-3, 6], [-5, 13]]);
@@ -217,6 +259,24 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     else if (name === 'Teal Stoats') { dot(-6, -13, 3.5, colour); dot(6, -13, 3.5, colour); shape(colour, [[-6, -9], [0, -12], [6, -9]]); }
     else shape(colour, [[-10, -10], [-4, -12], [-4, -16], [4, -16], [4, -12], [10, -10]]);
     line('#c9ced4', 2, [[6, 3], [13, -5]]);
+  } else if (type === 'fort guard') {
+    const colour = typeof rival === 'string' ? rival : '#8e1b3a';
+    line('#2b2b30', 3, [[-3, 6], [-5, 13]]);
+    line('#2b2b30', 3, [[3, 6], [5, 13]]);
+    shape(colour, [[-9, 8], [-5, -6], [5, -6], [9, 8]]);
+    shape('#2b2b30', [[-5, 0], [5, 0], [5, 3], [-5, 3]]);
+    dot(0, -9, 4.5, '#e8b98f');
+    shape('#4a4f5c', [[-6, -9], [-6, -16], [6, -16], [6, -9], [3, -9], [3, -11], [-3, -11], [-3, -9]]);
+    line('#6b3f1c', 2, [[10, 12], [10, -18]]);
+    shape('#c9ced4', [[8, -18], [10, -24], [12, -18]]);
+  } else if (type === 'fort cutter') {
+    const colour = typeof rival === 'string' ? rival : '#8e1b3a';
+    shape('#2b2b30', [[-18, 3], [19, 1], [12, 13], [-12, 13]]);
+    line(colour, 2.5, [[-15, 8], [15, 8]]);
+    line('#2e1f10', 2, [[0, 4], [0, -18]]);
+    shape(colour, [[2, -18], [15, 0], [2, 0]]);
+    shape('#c9ced4', [[-2, -17], [-11, 0], [-2, 0]]);
+    shape('#4a4f5c', [[0, -18], [-9, -21], [0, -24]]);
   } else if (type === 'warden') {
     line('#2b2b30', 3, [[-3, 6], [-5, 13]]);
     line('#2b2b30', 3, [[3, 6], [5, 13]]);
@@ -278,9 +338,9 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     shape('#111', [[-2, -33], [11, -29], [-2, -25]]);
     dot(3, -29, 1.8, '#fff');
   }
-  // Ember House's traders wear orange.
+  // A rival house's traders wear its colour (Ember House's is orange).
   if (rival && !mine) {
-    const ORANGE = '#f08a24', DARK = '#7a3d00';
+    const ORANGE = typeof rival === 'string' ? rival : '#f08a24', DARK = typeof rival === 'string' ? shade(rival, .5) : '#7a3d00';
     if (type === 'wagon') {
       g.beginPath(); g.arc(0, 1, 13, Math.PI, 0); g.fillStyle = ORANGE; g.fill(); g.lineWidth = 2; g.strokeStyle = DARK; g.stroke();
       line('#2e1f10', 1.5, [[0, -12], [0, -21]]); shape(DARK, [[0, -21], [9, -18], [0, -15]]);
@@ -291,7 +351,7 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
   }
   // Your own units wear green and gold over the usual colours.
   if (mine) {
-    const GREEN = '#1f9d55', GOLD = '#f2c230';
+    const GREEN = TEAM.main, GOLD = '#f2c230';
     const pennant = (px, py) => {
       line('#2e1f10', 1.5, [[px, py], [px, py - 9]]);
       shape(GOLD, [[px, py - 9], [px + 9, py - 6], [px, py - 3]]);

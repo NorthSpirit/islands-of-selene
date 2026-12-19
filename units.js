@@ -7,9 +7,9 @@ const HIT = 2;  // What one blow at sea takes off a hull.
 const HEAL = 2; // What a turn of repair puts back.
 const RETURN_FIRE = 1;  // How often a pirate answers a guardian's blow.
 const SPEED = { boat: 5, 'fishing boat': 3, 'great ship': 6, 'pirate ship': 4, raider: 5, privateer: 5, 'guard ship': 5, escort: 6, whaler: 4, skiff: 6, smuggler: 5 };
-const WALKERS = ['outlaw', 'steward', 'wagon', 'hunter', 'deer', 'wolf', 'sheep', 'goat', 'bandit', 'warden'];
+const WALKERS = ['outlaw', 'steward', 'wagon', 'hunter', 'deer', 'wolf', 'sheep', 'goat', 'bandit', 'warden', 'fort guard'];
 // Health of those on land who can be attacked.
-const LIFE = {outlaw: 5, steward: 4, wagon: 3, warden: 5, bandit: 4, hero: 5, hunter: 3, wolf: 3, deer: 2, goat: 2, sheep: 2, whale: 4, dolphin: 3 };
+const LIFE = {outlaw: 5, steward: 4, wagon: 3, warden: 5, bandit: 4, hero: 5, 'fort guard': 6, 'fort cutter': 8, hunter: 3, wolf: 3, deer: 2, goat: 2, sheep: 2, whale: 4, dolphin: 3 };
 const MAX = { ...HULL, ...LIFE };
 // Friendly ships starting their turn this close to a lighthouse go 1 hex further.
 const LIGHT_REACH = 5;
@@ -35,7 +35,9 @@ class World {
     this.lighthouses = cellsWith('lighthouse');
     this.economy = new Economy();
     this.mansion = cellsWith('mansion')[0];
-    this.rivalHouse = cellsWith('rival mansion')[0];
+    // The rival houses: Ember House first, so the old single-rival code still finds it.
+    this.houses = map.cells.filter(c => c.structure === 'rival mansion').map(c => ({ id: c.house || 'ember', at: [c.col, c.row], on: true }));
+    this.rivalHouse = (this.houses.find(h => h.id === 'ember') || {}).at;
     this.slots = ['food', 'wood'];
     this.halves = [0, 0]; // Work in progress on the slower goods.
     // The waters of the mountain ponds close wounds.
@@ -1098,6 +1100,11 @@ class World {
         this.privateer(u);
       } else if (u.type === 'outlaw') {
         this.outlaw(u);
+      } else if (u.type === 'wagon' && u.halt > 0) {
+        u.halt--;
+        u.goal = 'held up on the road';
+      } else if (u.type === 'fort guard' || u.type === 'fort cutter') {
+        this.fortWatch(u);
       } else if (u.type === 'warden') {
         this.warden(u);
       } else if (u.type === 'wagon' && u.hull < LIFE.wagon) {

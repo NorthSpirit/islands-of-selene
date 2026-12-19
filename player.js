@@ -5,7 +5,7 @@ const HIRE = {
   wagon: { label: 'Wagon', cost: 40, pop: 1, load: 8 },
   boat: { label: 'Trade boat', cost: 60, pop: 1, load: 10 },
   smuggler: { label: 'Smuggler', cost: 60, pop: 1, load: 10 }, // load: of each good.
-  // Outlaws: wanted by the good folk, they raid Ember House and nobody else.
+  // Outlaws: wanted by the good folk, they raid the rival houses and nobody else.
   privateer: { label: 'Privateer', cost: 90, pop: 2, upkeep: 4 },
   outlaw: { label: 'Outlaw', cost: 60, pop: 1, upkeep: 3 },
   steward: { label: 'Steward', cost: 70, pop: 1, upkeep: 4 }, // Builds roads and improves what the land gives.
@@ -67,8 +67,8 @@ Object.assign(World.prototype, {
   // The choices of order for each kind of unit.
   orders(u) {
     if (u.type === 'steward') return this.stewardOrders(u);
-    if (u.type === 'privateer') return [['hunt', "raid Ember House's boats"], ['wreck', 'sail for shipwrecks'], ['idle', 'stay in port']];
-    if (u.type === 'outlaw') return [['hunt', "raid Ember House's wagons"], ['house', 'raid Ember House itself'], ['idle', 'lie low at the Mansion']];
+    if (u.type === 'privateer') return [['hunt', "raid the rival houses' boats"], ['wreck', 'sail for shipwrecks'], ['idle', 'stay in port']];
+    if (u.type === 'outlaw') return [['hunt', "raid the rival houses' wagons"], ['house', 'raid the nearest rival house itself'], ['idle', 'lie low at the Mansion']];
     if (u.type === 'smuggler') return [['best', 'richest cavern'], ...this.dens.map(d => [d.name, `${d.name} Cavern`])];
     const escorts = types => this.crew().filter(o => types.includes(o.type))
       .map(o => [`escort:${o.mine}`, `escort ${HIRE[o.type].label.toLowerCase()} #${o.mine}`]);
@@ -113,7 +113,7 @@ Object.assign(World.prototype, {
         this.gain('you', 5, `you supplied ${this.nameOf(town.at)} in its need`, town.at);
       }
     }
-    if (earned > 0 && u.type !== 'smuggler') this.gain('you', 1.2, 'trade', town.at); // Honest trade earns a good name.
+    if (earned > 0 && u.type !== 'smuggler') this.gain('you', 1.6, 'trade', town.at); // Honest trade earns a good name.
     return earned;
   },
   unload(u) {

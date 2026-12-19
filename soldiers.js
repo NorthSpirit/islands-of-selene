@@ -1,5 +1,9 @@
 // Your soldiers, who follow simple orders, and your hero, whom you move yourself.
-const HERO_MOVES = 5;  // Points a turn: a hex costs 1, getting on or off a ship 1 more.
+const HERO_MOVES = 10; // Points a turn: a hex costs 2 (a road hex 1), getting on or off a ship 4.
+const HERO_STEP = 2, HERO_ROAD = 1, HERO_BOARD = 4;
+const PASSAGE = { price: 3, far: 8, per: 30 }; // A hired cutter between harbours: silver, least distance, hexes a turn.
+// A hero grows with experience: level 1 fights like a warden; a veteran strikes twice, harder, and takes more punishment.
+const HERO_FIGHT = { hit: .6, hitPerLevel: .05, twoBlows: 3, healthPerLevel: [0, 0, 1, 2, 3] };
 const SOLDIERS = ['warden', 'guard ship'];
 
 Object.assign(World.prototype, {
@@ -153,8 +157,10 @@ Object.assign(World.prototype, {
   // Where the hero can go, and at what cost.
   heroSteps(p) {
     return this.neighbours(p).filter(n => this.isWater(n) || this.isLand(n)).map(n => {
-      let cost = 1;
-      if (this.isWater(n) !== this.isWater(p)) cost = 2;
+      let cost = HERO_STEP;
+      if (this.isWater(n) !== this.isWater(p)) cost = HERO_BOARD;
+      // On a road he rides: half the cost, and bridges are crossed without wading.
+      else if (this.roadFrom(p).some(q => q[0] === n[0] && q[1] === n[1])) cost = HERO_ROAD;
       // Wading a river takes the rest of the turn.
       else if (this.wet(n) && !this.wet(p)) cost = HERO_MOVES;
       return [n, cost];
@@ -199,7 +205,7 @@ Object.assign(World.prototype, {
     const fight = here.length ? ` He will fight ${name(here[0])}${here.length > 1 ? ' (the most hurt of those beside him)' : ''} at the end of the turn.`
       : there.length ? ` On arrival he will fight ${name(there[0])}${there.length > 1 ? ' (the most hurt of those beside him)' : ''}.`
       : ' Nobody beside him to fight. He attacks bandits, and at sea pirates, that are next to him when the turn ends, and never in a town.';
-    return `Your hero: ${h.points} moves left, health ${h.hull}/${LIFE.hero}, ${h.goal}.${fight} Tap a hexagon to send him there, or tap him again to let go.`;
+    return `Your hero: ${h.points / 2} moves left, health ${h.hull}/${MAX.hero}, ${h.goal}.${fight} ${this.docked(h.pos) ? ` A hired cutter from here takes him to any other harbour for ${PASSAGE.price} silver: tap a hex beside one.` : ''} Roads halve the cost of riding. Tap a hexagon to send him there, or tap him again to let go.`;
   },
   // Whoever the hero would fight if he ended the turn standing on this hex.
   heroTargets(p) {
@@ -209,6 +215,29 @@ Object.assign(World.prototype, {
       ...(this.isWater(p) ? this.alive('pirate ship', 'raider', 'skiff').filter(f => !f.sunk && !f.gone && f.pos.join(',') !== f.berth.join(',') && near(f)).sort((a, b) => a.hull - b.hull) : []),
     ];
   },
+  // The closest bandit, held post or shipwreck, by the hero's own travel cost. Returns where to stand and what is there.
+  heroTrouble() {
+    const h = this.hero;
+    if (!h || h.sunk) return null;
+    const { best } = this.heroSearch(null);
+    const cost = p => best.get(p.join(','))?.cost;
+    const finds = [];
+    for (const b of this.alive('bandit')) {
+      if (b.gone || this.home(b.pos)) continue;
+      const kind = b.garrison ? 'garrison holding a post' : b.kind === 'rider' ? 'rider' : b.kind === 'toll' ? 'tollman' : 'bandit';
+      finds.push({ at: b.pos, what: `a ${kind} of the ${b.gang}`, ring: this.neighbours(b.pos) });
+    }
+    for (const w of this.wrecks || []) if (w.survivors) finds.push({ at: w.at, what: 'a wreck with sailors to rescue', ring: [w.at, ...this.neighbours(w.at)] });
+    let top = null;
+    for (const f of finds) {
+      for (const p of f.ring) {
+        const c = cost(p);
+        if (c !== undefined && (!top || c < top.cost)) top = { cost: c, stand: p, at: f.at, what: f.what };
+      }
+    }
+    if (top) top.turns = Math.max(1, Math.ceil(top.cost / HERO_MOVES));
+    return top;
+  },
   // Head for a hex now, as far as this turn's points reach.
   heroOrder(p) {
     const h = this.hero;
@@ -217,9 +246,28 @@ Object.assign(World.prototype, {
       h.goal = 'cannot get there';
       return;
     }
+    if (this.hirePassage(p)) return;
     h.dest = p;
     h.trail = [h.pos];
     this.heroGo();
+  },
+  // From one harbour to a far one by hired cutter, when walking would take more than two turns.
+  hirePassage(p) {
+    const h = this.hero;
+    if (!this.docked(h.pos) || !this.docked(p) || this.distance(h.pos, p) < PASSAGE.far || this.isWater(p) !== this.isWater(h.pos)) return false;
+    if ((this.heroSearch(p).route || []).reduce((sum, [, c]) => sum + c, 0) <= HERO_MOVES * 2) return false;
+    const purse = this.economy.at(this.mansion);
+    if ((purse.silver || 0) < PASSAGE.price) return false;
+    purse.silver -= PASSAGE.price;
+    const turns = Math.ceil(this.distance(h.pos, p) / PASSAGE.per);
+    h.trail = [h.pos, p];
+    h.pos = p;
+    h.dest = null;
+    h.points = 0;
+    h.rest = turns - 1;
+    h.goal = 'sailed on a hired cutter';
+    this.note(`Your hero takes a cutter to ${this.nameOf(this.townBy(p).at)} for ${PASSAGE.price} silver.`);
+    return true;
   },
   heroGo() {
     const h = this.hero;
@@ -238,18 +286,29 @@ Object.assign(World.prototype, {
   },
   // At the end of a turn: carry on travelling, heal, and fight whatever is alongside.
   heroTurn(h) {
+    if (h.rest > 0) {
+      h.rest--;
+      h.points = 0;
+      h.goal = 'aboard a hired cutter';
+      return;
+    }
     // A queued journey uses up the new turn's points first.
     h.points = HERO_MOVES;
     this.heroGo();
     const safe = this.home(h.pos) || h.pos.join(',') === this.mansion.join(',') || this.docked(h.pos);
-    if (safe && h.hull < LIFE.hero) h.hull++;
+    if (safe && h.hull < MAX.hero) h.hull++;
     const beside = o => this.distance(h.pos, o.pos) <= 1;
     // Whoever is alongside, the most hurt first, so a wounded foe is finished off before a fresh one is started.
     const weakest = (a, b) => a.hull - b.hull;
     const bandit = !this.home(h.pos) && this.alive('bandit').filter(b => !b.gone && beside(b)).sort(weakest)[0];
     if (bandit) {
       h.goal = `fighting the ${bandit.gang}`;
-      this.strike(bandit, h);
+      // Each blow goes to whoever is now the most hurt.
+      const level = this.skill(h);
+      for (let i = 0; i < (level >= HERO_FIGHT.twoBlows ? 2 : 1); i++) {
+        const foe = this.alive('bandit').filter(b => !b.gone && beside(b)).sort(weakest)[0];
+        if (foe && Math.random() < HERO_FIGHT.hit + HERO_FIGHT.hitPerLevel * (level - 1)) this.wound(foe, h);
+      }
     }
     const pirate = this.isWater(h.pos) && this.alive('pirate ship', 'raider', 'skiff')
       .filter(p => !p.sunk && !p.gone && p.pos.join(',') !== p.berth.join(',') && beside(p)).sort(weakest)[0];
