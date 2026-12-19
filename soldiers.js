@@ -196,8 +196,8 @@ Object.assign(World.prototype, {
     if (h.sunk) return `Your hero fell, and returns in ${h.sunk} turns.`;
     const name = f => f.gang ? `the ${f.gang}` : `the pirate ${f.name}`;
     const here = this.heroTargets(h.pos), there = h.dest ? this.heroTargets(h.dest) : [];
-    const fight = here.length ? ` He will fight ${here.map(name).join(' and ')} at the end of the turn.`
-      : there.length ? ` On arrival he will fight ${there.map(name).join(' and ')}.`
+    const fight = here.length ? ` He will fight ${name(here[0])}${here.length > 1 ? ' (the most hurt of those beside him)' : ''} at the end of the turn.`
+      : there.length ? ` On arrival he will fight ${name(there[0])}${there.length > 1 ? ' (the most hurt of those beside him)' : ''}.`
       : ' Nobody beside him to fight. He attacks bandits, and at sea pirates, that are next to him when the turn ends, and never in a town.';
     return `Your hero: ${h.points} moves left, health ${h.hull}/${LIFE.hero}, ${h.goal}.${fight} Tap a hexagon to send him there, or tap him again to let go.`;
   },
@@ -205,8 +205,8 @@ Object.assign(World.prototype, {
   heroTargets(p) {
     const near = o => this.distance(p, o.pos) <= 1;
     return [
-      ...(this.home(p) ? [] : this.alive('bandit').filter(b => !b.gone && near(b))),
-      ...(this.isWater(p) ? this.alive('pirate ship', 'raider', 'skiff').filter(f => !f.sunk && !f.gone && f.pos.join(',') !== f.berth.join(',') && near(f)) : []),
+      ...(this.home(p) ? [] : this.alive('bandit').filter(b => !b.gone && near(b)).sort((a, b) => a.hull - b.hull)),
+      ...(this.isWater(p) ? this.alive('pirate ship', 'raider', 'skiff').filter(f => !f.sunk && !f.gone && f.pos.join(',') !== f.berth.join(',') && near(f)).sort((a, b) => a.hull - b.hull) : []),
     ];
   },
   // Head for a hex now, as far as this turn's points reach.
@@ -244,13 +244,15 @@ Object.assign(World.prototype, {
     const safe = this.home(h.pos) || h.pos.join(',') === this.mansion.join(',') || this.docked(h.pos);
     if (safe && h.hull < LIFE.hero) h.hull++;
     const beside = o => this.distance(h.pos, o.pos) <= 1;
-    const bandit = !this.home(h.pos) && this.alive('bandit').find(b => !b.gone && beside(b));
+    // Whoever is alongside, the most hurt first, so a wounded foe is finished off before a fresh one is started.
+    const weakest = (a, b) => a.hull - b.hull;
+    const bandit = !this.home(h.pos) && this.alive('bandit').filter(b => !b.gone && beside(b)).sort(weakest)[0];
     if (bandit) {
       h.goal = `fighting the ${bandit.gang}`;
       this.strike(bandit, h);
     }
     const pirate = this.isWater(h.pos) && this.alive('pirate ship', 'raider', 'skiff')
-      .find(p => !p.sunk && !p.gone && p.pos.join(',') !== p.berth.join(',') && beside(p));
+      .filter(p => !p.sunk && !p.gone && p.pos.join(',') !== p.berth.join(',') && beside(p)).sort(weakest)[0];
     if (pirate) {
       h.goal = `fighting the pirate ${pirate.name}`;
       if (Math.random() < FIGHT.hit) pirate.hull -= HIT;
