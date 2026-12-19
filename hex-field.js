@@ -594,14 +594,37 @@ class HexField extends HTMLElement {
       x+=px/z-px/n;y+=py/z-py/n;z=n;draw();
     }
     const local=e=>{const b=c.getBoundingClientRect();return[e.clientX-b.left-c.clientLeft,e.clientY-b.top-c.clientTop]};
-    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag={sx:e.clientX,sy:e.clientY,x,y,moved:false};};
+    // Fingers on the glass: one drags the map, two pinch it in or out.
+    const fingers=new Map();let pinch=null,wasPinch=false;
+    const spread=()=>{const [a,b]=[...fingers.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};};
+    c.onpointerdown=e=>{
+      c.setPointerCapture(e.pointerId);
+      const [px,py]=local(e);fingers.set(e.pointerId,{x:px,y:py});
+      if(fingers.size===2){
+        const s=spread();pinch={d:s.d,z,wx:x+s.mx/z,wy:y+s.my/z};drag=null;wasPinch=true;
+      }else if(fingers.size===1){drag={sx:e.clientX,sy:e.clientY,x,y,moved:false};wasPinch=false;}
+    };
     c.onpointermove=e=>{
+      if(fingers.has(e.pointerId)){const [px,py]=local(e);fingers.set(e.pointerId,{x:px,y:py});}
+      if(pinch&&fingers.size>=2){
+        const s=spread(),n=Math.min(2.5,Math.max(Math.min(.2,c.clientWidth/WW),pinch.z*s.d/pinch.d));
+        z=n;x=pinch.wx-s.mx/n;y=pinch.wy-s.my/n;draw();return;
+      }
       if(!drag)return;
       const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
       if(Math.hypot(dx,dy)>5)drag.moved=true;
       if(drag.moved){x=drag.x-dx/z;y=drag.y-dy/z;draw();}
     };
     c.onpointerup=e=>{
+      fingers.delete(e.pointerId);
+      if(pinch){
+        // A pinch never counts as a tap. If one finger stays down it carries on as a drag.
+        if(fingers.size<2)pinch=null;
+        drag=null;
+        if(fingers.size===1){const f=[...fingers.values()][0],b=c.getBoundingClientRect();drag={sx:f.x+b.left+c.clientLeft,sy:f.y+b.top+c.clientTop,x,y,moved:true};}
+        return;
+      }
+      if(wasPinch){if(!fingers.size)wasPinch=false;drag=null;return;}
       if(drag&&!drag.moved){
         const [px,py]=local(e),wx=x+px/z,wy=y+py/z;
         let best=null,bd=R*R;
@@ -633,7 +656,7 @@ class HexField extends HTMLElement {
       }
       drag=null;
     };
-    c.onpointercancel=()=>drag=null;
+    c.onpointercancel=e=>{fingers.delete(e.pointerId);if(fingers.size<2)pinch=null;drag=null;};
     c.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1,...local(e));},{passive:false});
     let mapData=null;
     fetch('map.json').then(r=>r.json()).then(map=>{
