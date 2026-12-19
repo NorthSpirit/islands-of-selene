@@ -4,9 +4,9 @@ class TopMenu extends HTMLElement {
     const btn = (action, label, title) => `<button data-action="${action}"${title ? ` title="${title}" aria-label="${title}"` : ''}>${label}</button>`;
     // The everyday buttons stay out; the rest fold away behind Menu.
     this.innerHTML = `<span class="zoom">${btn('in', '+', 'Zoom in')}${btn('out', '\u2212', 'Zoom out')}</span>`
-      + btn('home', 'Back to start') + btn('clear', 'Clear selection') + btn('trouble', 'Nearest trouble')
-      + `<span class="menu"><button class="toggle" aria-haspopup="true">Menu \u2630</button><span class="drop" hidden>`
-      + [['customize', 'Customize'], ['save', 'Save'], ['load', 'Load'], ['export', 'Export'], ['import', 'Import'], ['manual', 'Manual']].map(([a, l]) => btn(a, l)).join('')
+      + btn('home', 'Back to start').replace('<button', '<button class="wide"') + btn('clear', 'Clear selection').replace('<button', '<button class="wide"') + btn('trouble', '<i>Nearest trouble</i><b>\u2694</b>', 'Nearest trouble')
+      + `<span class="menu"><button class="toggle" aria-haspopup="true" title="Menu"><i>Menu </i>\u2630</button><span class="drop" hidden>`
+      + [['home', 'Back to start', 'only-small'], ['clear', 'Clear selection', 'only-small'], ['customize', 'Customize'], ['save', 'Save'], ['load', 'Load'], ['export', 'Export'], ['import', 'Import'], ['manual', 'Manual']].map(([a, l, c]) => btn(a, l).replace('<button', `<button${c ? ' class="' + c + '"' : ''}`)).join('')
       + `</span></span>` + btn('end', 'End turn');
     // Silver and crew places are always in view, just before End turn.
     const end = this.querySelector('[data-action=end]'), right = document.createElement('span');
@@ -54,7 +54,9 @@ class TopMenu extends HTMLElement {
     button.textContent = on ? 'Stop moving hero' : 'Move hero';
   }
   set purse({ silver, used, cap, rep }) {
-    this.querySelector('.purse').textContent = `Silver: ${silver} · Crew: ${used}/${cap}` + (rep ? ` · Standing: ${rep.you} v ${rep.rival}${rep.leader ? ' (' + rep.leader + ')' : ''}` : '');
+    const p = this.querySelector('.purse');
+    p.innerHTML = `<span title="Silver">\u{1FA99} ${silver}</span><span title="Crew">\u{1F465} ${used}/${cap}</span>`
+      + (rep ? `<span data-action="standing" class="stand" role="button" title="Tap for every house's standing. You ${rep.you}, best rival ${rep.rival}${rep.leader ? ' (' + rep.leader + ')' : ''}">\u2696 ${rep.you}/${rep.rival}</span>` : '');
   }
 }
 customElements.define('top-menu', TopMenu);

@@ -8,6 +8,7 @@ const actions = {
   in: () => field.zoomIn(),
   out: () => field.zoomOut(),
   home: () => field.home(),
+  standing: () => { info.standingOpen = true; field.showMansion(); },
   clear: () => field.clearSelection(),
   trouble: () => menu.toast(field.trouble()),
   customize: () => dialog.show(field.customState()),

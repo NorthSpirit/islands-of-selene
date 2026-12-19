@@ -753,6 +753,7 @@ class HexField extends HTMLElement {
       g=saved;
       return cv;
     };
+    host.showMansion=()=>{if(!world||!world.mansion)return;const [mx,my]=center(...world.mansion);x=mx-c.clientWidth/z/2;y=my-c.clientHeight/z/2;select(world.mansion);draw();};
     host.clearSelection=()=>{followed=null;moving=false;host.dispatchEvent(new CustomEvent('hero',{detail:false}));select(null);};
     // The hero button: find the hero, then tap hexes to send them there.
     host.moveHero=()=>{
