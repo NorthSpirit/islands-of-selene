@@ -45,6 +45,7 @@ Object.assign(World.prototype, {
   },
   // A big ship that has taken all it can is seized, crew and cargo, and sailed to the cavern.
   capture(ship, pirate) {
+    this.note(`The pirate ${pirate.name} has taken the ${ship.type} ${ship.name}.`);
     ship.captor = pirate;
     ship.hull = Math.ceil(HULL[ship.type] / 4);
     ship.path = [];

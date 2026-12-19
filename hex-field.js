@@ -229,11 +229,18 @@ class HexField extends HTMLElement {
           triangle(fx+R*.3,fy,R*.1,R*.26,'#fff');
         }
       }else{
-        g.beginPath();g.arc(cx,cy,R*.65,0,7);g.fillStyle='#fff';g.fill();
-        g.beginPath();g.moveTo(cx,cy-R*.4);g.lineTo(cx,cy+R*.4);
-        g.moveTo(cx-R*.25,cy-R*.2);g.lineTo(cx+R*.25,cy-R*.2);
-        g.moveTo(cx+R*.4,cy+R*.05);g.arc(cx,cy+R*.05,R*.4,0,Math.PI);
-        g.save();g.lineWidth=3.5;g.strokeStyle='#14385c';g.stroke();g.restore();
+        // A harbour: a stone quay with a boathouse, stacked crates and a jetty reaching out.
+        const rim=(a,b,w,h,fill)=>{box(a,b,w,h,fill);g.lineWidth=1.2;g.strokeStyle='rgba(40,25,10,.7)';g.strokeRect(cx+a*R,cy+b*R,w*R,h*R);};
+        rim(-.72,.18,1.44,.36,'#9b9486');                       // The quay.
+        for(const dx of [-.4,0,.4])box(dx-.01,.18,.02,.36,'rgba(60,55,48,.5)');
+        rim(.3,.34,.62,.14,'#9a6a35');                         // The jetty.
+        for(const dx of [.38,.62,.86])box(dx,.3,.05,.28,'#4a2c17');
+        rim(-.6,-.34,.82,.52,'#d3a86a');                       // The boathouse.
+        triangle(cx-R*.19,cy-R*.51,R*.5,R*.34,'#2f5f8f');
+        box(-.4,-.02,.22,.2,'#3a2515');box(-.02,-.14,.14,.14,'#6e8fb0');
+        rim(.34,-.1,.3,.28,'#b98a4a');box(.34,.04,.3,.02,'#7a5526');box(.49,-.1,.02,.28,'#7a5526'); // Crates.
+        g.fillStyle='#6b4a2b';g.beginPath();g.ellipse(cx+R*.78,cy+R*.06,R*.12,R*.15,0,0,7);g.fill(); // A barrel.
+        box(.66,.0,.24,.03,'#2b2b2b');
       }
     };
     // Meadows: the same hexes bloom every time, gathered in loose patches.
@@ -363,7 +370,17 @@ class HexField extends HTMLElement {
       }
       g.restore();
       drawRoads();
-      structures.forEach((kind,at)=>drawStructure(kind,...center(...at.split(',').map(Number))));
+      structures.forEach((kind,at)=>{
+        const [sx,sy]=center(...at.split(',').map(Number));
+        drawStructure(kind,sx,sy);
+        const held=world&&world.heldAt&&world.heldAt(at.split(',').map(Number));
+        if(held){ // A held place flies the gang's colours.
+          const colour=GANG_LOOK[held.gang]||'#888';
+          g.save();g.lineWidth=2;g.strokeStyle='#2e1f10';g.beginPath();g.moveTo(sx+R*.5,sy+R*.45);g.lineTo(sx+R*.5,sy-R*.7);g.stroke();
+          g.beginPath();g.moveTo(sx+R*.5,sy-R*.7);g.lineTo(sx+R*1.05,sy-R*.5);g.lineTo(sx+R*.5,sy-R*.3);g.closePath();
+          g.fillStyle=colour;g.fill();g.lineWidth=1.5;g.strokeStyle='#1c1c1e';g.stroke();g.restore();
+        }
+      });
       settled.forEach((s,key)=>{
         const [k,row]=key.split(',').map(Number),[cx,cy]=center(k,row);
         buildings(cx,cy,s.length,s);outline(k,row,cx,cy,s);

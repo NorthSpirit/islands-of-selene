@@ -377,7 +377,7 @@ class World {
       const towns = this.towns.filter(t => this.network.get(t.door.join(',')) === this.network.get(u.pos.join(',')));
       const sources = [
         ...this.producers
-          .filter(s => this.network.get(s.at.join(',')) === this.network.get(u.pos.join(',')))
+          .filter(s => this.network.get(s.at.join(',')) === this.network.get(u.pos.join(',')) && !this.heldAt(s.at))
           .map(s => ({ at: s.at, stop: s.at, good: s.good, spare: this.economy.at(s.at)[s.good] || 0 })),
         // The Mansion's store, if a road leads there.
         ...(this.mansion && this.network.get(this.mansion.join(',')) === this.network.get(u.pos.join(','))
@@ -948,7 +948,7 @@ class World {
   // What the land gives this turn. No sheep, no wool; sheep near a farm, more food.
   yields() {
     return this.producers
-      .filter(p => p.good !== 'wool' || !this.sheepAt(p.at)?.ghost)
+      .filter(p => (p.good !== 'wool' || !this.sheepAt(p.at)?.ghost) && !this.heldAt(p.at))
       .map(p => ({ ...p, amount: p.good === 'food' && this.turn % 4 === 0 && this.fertilised(p.at) ? 2 : 1 }));
   }
   // A thriving town puts a second wagon on the road, and gives it up in bad times.
@@ -1003,7 +1003,7 @@ class World {
 
   // Villages take in the harvest from farms on their doorstep.
   harvest() {
-    for (const farm of this.producers.filter(p => p.good === 'food')) {
+    for (const farm of this.producers.filter(p => p.good === 'food' && !this.heldAt(p.at))) {
       const village = this.towns.find(t => t.size === VILLAGE && this.distance(t.at, farm.at) <= 3);
       if (!village) continue;
       const from = this.economy.at(farm.at);

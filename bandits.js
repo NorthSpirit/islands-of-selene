@@ -19,7 +19,7 @@ const BAND = {
 // Side by side they cover each other, so 2 wardens are a match for 3 bandits.
 const FIGHT = { hit: .6, covered: .3 };
 // A gang that is strong, and has no warden near a town, takes what it likes from it.
-const RAID = { size: 4, ward: 8, reach: 12, window: 3, cool: 14, room: 3, harm: 2 };
+const RAID = { size: 3, ward: 4, reach: 16, window: 3, cool: 8, room: 5, harm: 3 };
 const WARDENS = 9; // Four pairs and one who walks alone.
 const worth = store => Object.entries(store)
   .reduce((sum, [good, n]) => sum + n * (good === 'silver' ? 1 : PRICE[good] || 0), 0);
@@ -105,7 +105,7 @@ Object.assign(World.prototype, {
     // Wardens walk in pairs, each pair based at a different town.
     for (let i = 0; i < WARDENS; i++) {
       const pair = Math.floor(i / 2);
-      const town = this.towns[[0, 2, 4, 5][pair] ?? 1] || this.towns[1];
+      const town = this.towns[[0, 2, 4, 6, 5][pair] ?? 1] || this.towns[1];
       if (!town) continue;
       this.units.push({ type: 'warden', pair, follows: i % 2 === 1, hold: {}, pos: town.door, berth: town.door,
         trail: [town.door], path: [], hull: LIFE.warden });
@@ -245,6 +245,7 @@ Object.assign(World.prototype, {
     if (!(this.turn <= den.raidUntil)) {
       den.raidUntil = this.turn + RAID.window;
       den.cool = RAID.cool;
+      this.note(`The ${u.gang} are plundering ${this.nameOf(town.at)}.`);
     }
     let room = RAID.room;
     for (const good of Object.keys(store)) room -= this.economy.move(store, u.hold, good, room);
@@ -336,7 +337,7 @@ Object.assign(World.prototype, {
       return;
     }
     // Your own outlaws are hunted too, if they are seen: the guards of the towns do not know whose they are.
-    for (const foe of this.nearest(u, [...this.alive('bandit'), ...this.wanted().filter(w => w.type === 'outlaw')].filter(b => !b.gone && this.distance(u.pos, b.pos) <= 7))) {
+    for (const foe of this.nearest(u, [...this.alive('bandit'), ...this.wanted().filter(w => w.type === 'outlaw')].filter(b => !b.gone && this.distance(u.pos, b.pos) <= (b.garrison ? 12 : 7)))) { // A held place draws wardens from further off.
       const close = p => this.distance(p, foe.pos) <= 1;
       if (!close(u.pos) && !this.walk(u.pos, close).length) continue;
       if (!close(u.pos)) this.march(u, close, 3);

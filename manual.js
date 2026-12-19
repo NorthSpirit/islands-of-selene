@@ -73,6 +73,8 @@
     'Everything moves when you press <b>End turn</b>. Nothing here is on a timer.');
   concept('Controls',
     '<ul><li><b>Drag</b> the map to slide it, scroll or use the buttons to zoom.</li><li><b>Tap a hexagon</b> to see what is there. Tap it again to follow the unit standing on it.</li><li>Your <b>hero</b> is the one unit you steer: tap his hexagon twice, then tap where he should go. Tap him again to let go.</li><li>Everything else takes a simple <b>order</b> from the dropdown on its card.</li><li>The top bar always shows your silver, your crew (used/limit) and your standing against the rival.</li></ul>');
+  concept('Held places',
+    '<ul><li>A gang with at least three men and some loot in its stash can <b>take over</b> a farm, mine, lumber camp, pasture, amber pit or harbour that no warden is watching. It pays 20 from its stash.</li><li>Two bandits stay behind as a <b>garrison</b>. They do not move and never heal. They fight anyone who comes alongside and rob passing wagons.</li><li>A held place <b>makes nothing</b> and flies the gang\'s colours. Each one lets the gang grow by one more member (at most two places per gang).</li><li>Wardens and your hero can free it by beating the garrison. Left alone, the gang drifts home after about 14 turns.</li></ul>');
   concept('Names and experience',
     '<ul><li>Every wagon, ship, soldier and outlaw has a <b>name</b>, drawn from lists (people for crews on land, ship names for vessels, nicknames for rogues). Click a unit to see it.</li><li>Work earns <b>experience</b>: hauling and fishing for carriers, whaling and hunting for whalers and hunters, blows and kills for soldiers, guards, pirates and bandits, finished works for stewards.</li><li>There are five levels: Novice, Capable, Seasoned, Veteran and Master. Your own units show a gold pip under them for each level above the first, and you are told when one improves.</li><li>Levels help a little: veterans carry more, shrug off some blows, strike harder, and from level 4 move a hex further. <b>Enemies learn too</b>, so an old pirate is a real danger.</li></ul>');
   concept('Saving and loading',
@@ -105,7 +107,7 @@
   entry(tile(s('pasture')), 'Pasture', 'Makes <b>wool</b>. A sheep lives here: if it is killed, there is no wool until it returns.');
   entry(tile(s('mine')), 'Mine', 'Makes <b>ore</b>.');
   entry(tile(s('lumber mill')), 'Lumber mill', 'Makes <b>wood</b>.');
-  entry(tile(s('harbour')), 'Harbour', 'Makes <b>fish</b> and is where ships dock. Great ships call at the harbour towns, so exports leave from here.');
+  entry(tile(s('harbour')), 'Harbour', 'A quay, a boathouse and a jetty. It makes <b>fish</b> and is where ships dock. Great ships call at the harbour towns, so exports leave from here.');
   entry(tile(s('fishing spot')), 'Fishing spot', 'Fishing boats sail out here, fish for a while and bring the catch to a harbour.');
   entry(tile(s('amber pit')), 'Amber pit', 'Makes <b>amber</b>, the most valuable thing on the map. The Mainland and the city want it.');
   group('Landmarks');
