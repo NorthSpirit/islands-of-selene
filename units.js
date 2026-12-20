@@ -9,7 +9,7 @@ const RETURN_FIRE = 1;  // How often a pirate answers a guardian's blow.
 const SPEED = { boat: 5, 'fishing boat': 3, 'great ship': 6, 'pirate ship': 4, raider: 5, privateer: 5, 'guard ship': 5, escort: 6, whaler: 4, skiff: 6, smuggler: 5 };
 const WALKERS = ['outlaw', 'steward', 'wagon', 'hunter', 'deer', 'wolf', 'sheep', 'goat', 'bandit', 'warden', 'fort guard'];
 // Health of those on land who can be attacked.
-const LIFE = {outlaw: 5, steward: 4, wagon: 3, warden: 5, bandit: 4, hero: 5, 'fort guard': 6, 'fort cutter': 8, hunter: 3, wolf: 3, deer: 2, goat: 2, sheep: 2, whale: 4, dolphin: 3 };
+const LIFE = {outlaw: 5, steward: 4, wagon: 3, warden: 5, bandit: 4, hero: 5, 'fort guard': 6, 'fort cutter': 8, 'tide raider': 8, 'tide skiff': 5, hunter: 3, wolf: 3, deer: 2, goat: 2, sheep: 2, whale: 4, dolphin: 3 };
 const MAX = { ...HULL, ...LIFE };
 // Friendly ships starting their turn this close to a lighthouse go 1 hex further.
 const LIGHT_REACH = 5;
@@ -1043,7 +1043,7 @@ class World {
       if (u.sunk) {
         u.sunk--;
         if (!u.sunk) {
-          u.pos = u.berth;
+          u.pos = u.berth || (u.home && this.neighbours(u.home).find(p => this.isWater(p))) || u.pos;
           u.trail = [u.pos];
           u.path = [];
           u.port = null;
@@ -1063,6 +1063,9 @@ class World {
             u.trail = [u.pos];
           }
         }
+      } else if (u.mine && u.halt > 0 && HULL[u.type]) {
+        u.halt--;
+        u.goal = 'held up by Tidewater raiders';
       } else if (u.captor) {
         this.prize(u);
       } else if (HULL[u.type] && !['pirate ship', 'raider', 'escort', 'skiff', 'privateer'].includes(u.type) && !u.away && u.hull < HULL[u.type]
@@ -1105,6 +1108,8 @@ class World {
         u.goal = 'held up on the road';
       } else if (u.type === 'fort guard' || u.type === 'fort cutter') {
         this.fortWatch(u);
+      } else if (u.type === 'tide raider' || u.type === 'tide skiff') {
+        this.tideWatch(u);
       } else if (u.type === 'warden') {
         this.warden(u);
       } else if (u.type === 'wagon' && u.hull < LIFE.wagon) {

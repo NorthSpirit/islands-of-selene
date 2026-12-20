@@ -27,7 +27,7 @@ Object.assign(World.prototype, {
       if (close(u.pos) || this.walk(u.pos, close).length) {
         if (!close(u.pos)) { this.march(u, close, 3); u.goal = 'marching on the Mansion'; return true; }
         const purse = this.economy.at(mansion);
-        const take = Math.min(HOUND.loot, Math.max(0, purse.silver || 0));
+        const take = Math.min(this.has('strongroom') ? Math.ceil(HOUND.loot / 2) : HOUND.loot, Math.max(0, purse.silver || 0));
         purse.silver -= take;
         this.lastSilver -= take; // Booked here, so the ledger doesn't count it twice.
         this.book('theft', -take);
@@ -96,6 +96,8 @@ Object.assign(World.prototype, {
     for (let i = 0; i < cfg.wagons; i++) this.rivalHire('wagon', h);
     for (let i = 0; i < cfg.boats; i++) this.rivalHire('boat', h);
     if (cfg.closed && this.keepGarrison) this.keepGarrison(h);
+    if (cfg.raiders && this.tideFleet) this.tideFleet(h);
+    if (cfg.gatherers) this.fairGatherers(h);
   },
   // A house runs wagons and boats of its own, and sells into the same towns, so the glut is shared.
   rivalHire(type, house) {
@@ -103,6 +105,33 @@ Object.assign(World.prototype, {
     if (!pos) return;
     this.units.push({ type, rival: true, house: house.id, name: `(${cfg.name})`, goal: 'awaiting goods', hold: {}, pos, berth: pos, trail: [pos],
       path: [], trip: null, rest: 0, hull: MAX[type] });
+  },
+  // Fairhand's own hunter, fisher and whaler: they feed the nearest town and harbour, and never harm anyone.
+  fairGatherers(h) {
+    const mark = () => ({ rival: true, house: 'fair', hold: {}, path: [] }); // Fresh cargo and route for each unit.
+    const town = [...this.towns].sort((a, b) => this.distance(a.at, h.at) - this.distance(b.at, h.at))[0];
+    if (town) this.units.push({ ...mark(), type: 'hunter', name: '(Fairhand hunter)', town, pos: town.door, trail: [town.door], rest: 2, hull: MAX.hunter });
+    const port = [...this.harbours].sort((a, b) => this.distance(a, h.at) - this.distance(b, h.at))[0];
+    const water = port && this.neighbours(port).find(p => this.isWater(p));
+    if (!water) return;
+    this.units.push({ ...mark(), type: 'fishing boat', name: '(Fairhand fisher)', home: port, berth: water, pos: water, trail: [water], task: 'out', wait: 0, hull: MAX['fishing boat'] });
+    this.units.push({ ...mark(), type: 'whaler', name: '(Fairhand whaler)', home: port, berth: water, pos: water, trail: [water], rest: 3, hull: MAX.whaler });
+  },
+  // Fairhand does not raid: it feeds the hungry. Every few turns it pays for bread for the neediest town in reach.
+  fairRelief(house) {
+    const stock = this.economy.at(house.at);
+    if (this.turn % 3 || (stock.silver || 0) < FAIR.cost) return;
+    const near = this.towns.filter(t => !this.closedTown(t) && this.distance(t.at, house.at) <= FAIR.reach);
+    const hungry = near.filter(t => this.economy.hungry.has(t.at.join(','))).sort((a, b) => this.distance(a.at, house.at) - this.distance(b.at, house.at));
+    // The hungry first; failing that, the town doing worst.
+    const poor = near.filter(t => this.economy.score(t.at) < FAIR.poor).sort((a, b) => this.economy.score(a.at) - this.economy.score(b.at));
+    const needy = hungry[0] || poor[0];
+    if (!needy) return;
+    stock.silver -= FAIR.cost;
+    const store = this.economy.at(needy.at);
+    store.food = Math.min(20, (store.food || 0) + FAIR.food);
+    this.economy.prosper(needy.at, 2);
+    this.gain(HOUSES.fair.key, 1, hungry[0] ? 'it sent bread to the hungry' : 'it helped a struggling town', needy.at);
   },
   rivalGrow(house) {
     const cfg = HOUSES[house.id], stock = this.economy.at(house.at);
@@ -205,6 +234,7 @@ Object.assign(World.prototype, {
   // A deed at a place: the nearest town feels all of it, the rest a fading share. No place: every town alike.
   gain(who, n, why, at) {
     if (!this.rep || !n || !this.partyKeys().includes(who)) return;
+    if (who === 'you' && n > 0 && this.has && this.has('hall')) n *= 1.4; // The Great Hall carries your name further.
     const home = at ? this.townNear(at) : null;
     const keys = this.partyKeys();
     for (const t of this.towns) {
@@ -213,7 +243,7 @@ Object.assign(World.prototype, {
       const w = !home ? 1 : t === home ? 1 : Math.max(.1, .5 - this.distance(t.at, home.at) / 60);
       // A town you are losing notices the effort more.
       const behind = who === 'you' && keys.some(k => k !== 'you' && r[k] > r.you);
-      r[who] = Math.max(0, Math.min(100, r[who] + n * w * (n > 0 && behind ? 1.4 : 1)));
+      r[who] = Math.max(0, Math.min(100, r[who] + n * w * (n > 0 && behind ? 1.2 : 1)));
     }
     this.refreshRep();
     if (Math.abs(n) >= 1) this.repLog.push({ turn: this.turn, text: `${this.partyName(who)} ${n > 0 ? '+' : '\u2212'}${Math.abs(n)}${home ? ' in ' + this.nameOf(home.at) : ''}: ${why}.` });
@@ -232,7 +262,7 @@ Object.assign(World.prototype, {
     if (victim.gang === RIVAL) this.gain('rival', -.3, 'one of its men was taken down', victim.pos);
     // The hero is the face of it: his deeds are talked about far more than a warden's.
     if (attacker === this.hero) this.gain('you', 6, 'your hero brought a bandit to justice', attacker.pos);
-    else if (attacker.mine && attacker.type === 'warden') this.gain('you', 3, 'you brought a bandit to justice', attacker.pos);
+    else if (attacker.mine && attacker.type === 'warden') this.gain('you', 2, 'you brought a bandit to justice', attacker.pos);
   },
   rivalTurn() {
     if (!this.rep || !this.houses.length) return;
@@ -251,6 +281,12 @@ Object.assign(World.prototype, {
       // Other dealings, besides the wagons and boats.
       stock.silver = (stock.silver || 0) + Math.round((3 + 5 * prosperity) * (cfg.closed ? 1 : this.repMult(cfg.key)));
       this.rivalGrow(house);
+      if (cfg.fair) {
+        this.fairRelief(house);
+        if (this.turn % 6 === 0 && this.units.some(u => u.house === 'fair' && ['hunter', 'fishing boat', 'whaler'].includes(u.type) && !u.gone && !u.sunk)) {
+          this.gain(cfg.key, .5, 'its hunter, fisher and whaler feed the towns', house.at);
+        }
+      }
       if (cfg.closed) continue;
       // It campaigns with what it can afford, harder where it is behind, and most near its own house;
       // each house favours the towns that suit its theme.

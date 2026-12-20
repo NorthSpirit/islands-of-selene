@@ -9,6 +9,7 @@ const actions = {
   out: () => field.zoomOut(),
   home: () => field.home(),
   standing: () => { info.standingOpen = true; field.showMansion(); },
+  findhero: () => { const note = field.findHero(); if (note) menu.toast(note); },
   clear: () => field.clearSelection(),
   trouble: () => menu.toast(field.trouble()),
   customize: () => dialog.show(field.customState()),

@@ -5,12 +5,13 @@ const HOUSES = {
   ember: { key: 'rival', name: 'Ember House', short: 'Ember', colour: '#f08a24', blurb: 'bandits',
     wagons: 2, boats: 1, wagonMax: 3, boatMax: 2, goods: ['food', 'wood', 'ore'], scale: .8, focus: 4 },
   tide: { key: 'tide', name: 'Tidewater House', short: 'Tidewater', colour: '#2e86de', blurb: 'the sea',
-    wagons: 1, boats: 3, wagonMax: 2, boatMax: 5, goods: ['fish', 'oil', 'food'], scale: .45, fast: 1, focus: 3, coastal: true },
+    wagons: 1, boats: 3, wagonMax: 2, boatMax: 5, goods: ['fish', 'oil', 'food'], scale: .45, fast: 1, focus: 3, coastal: true, raiders: 2, skiffs: 1 },
   fair: { key: 'fair', name: 'Fairhand House', short: 'Fairhand', colour: '#d4a017', blurb: 'fair trade',
-    wagons: 3, boats: 0, wagonMax: 5, boatMax: 0, goods: ['food', 'wood', 'wool'], scale: .45, focus: 3, fair: true },
+    wagons: 3, boats: 0, wagonMax: 5, boatMax: 0, goods: ['food', 'wood', 'wool'], scale: .45, focus: 3, fair: true, gatherers: true },
   keep: { key: 'keep', name: 'Greywall Keep', short: 'Greywall', colour: '#8e1b3a', blurb: 'a closed fortress',
     wagons: 1, boats: 0, wagonMax: 1, boatMax: 0, goods: ['food', 'wood', 'ore'], scale: 0, closed: true, guards: 4, cutters: 2 },
 };
+const FAIR = { cost: 15, food: 6, reach: 45, poor: 70 };   // Fairhand's relief: silver spent, food sent, and how far it will send it.
 const HOUSE_IDS = Object.keys(HOUSES);
 const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 

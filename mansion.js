@@ -3,7 +3,12 @@ const BUILD = {
   workshop: { label: 'Workshop', cost: 120, note: 'A third production slot.' },
   warehouse: { label: 'Warehouse', cost: 100, note: 'The store holds twice as much, and wagons and boats carry half as much again.' },
   dock: { label: 'Dock', cost: 90, note: 'Your ships and smugglers sail 1 faster.' },
-  barracks: { label: 'Barracks', cost: 150, note: 'Room for 2 more crew. Wardens can be hired here, and heal here.' },
+  barracks: { label: 'Barracks', cost: 150, note: 'Room for 2 more crew. Wardens can be hired here, and heal 1 a turn here.' },
+  barracks2: { label: 'Barracks II', cost: 250, needs: 'barracks', note: 'Room for 1 more crew (9 in all). Wardens heal 2 a turn here.' },
+  barracks3: { label: 'Barracks III', cost: 400, needs: 'barracks2', note: 'Room for 1 more crew (10 in all). Wardens heal 3 a turn here.' },
+  yard: { label: 'Training yard', cost: 140, note: 'Your crew earns experience half as fast again.' },
+  hall: { label: 'Great hall', cost: 220, note: 'Your good deeds are remembered further: the standing you earn is worth 40% more.' },
+  strongroom: { label: 'Strongroom', cost: 110, note: 'Thieves who break in get only half as much silver.' },
   watchtower: { label: 'Watchtower', cost: 80, note: 'Shows the bandits and pirates within 10 hexes, with a red ring.' },
 };
 const SIGHT = 10;      // How far the watchtower sees.
@@ -15,13 +20,17 @@ Object.assign(World.prototype, {
     return !!this.built && this.built.has(key);
   },
   crewCap() {
-    return CREW_CAP + (this.has('barracks') ? 2 : 0);
+    return CREW_CAP + (this.has('barracks') ? 2 : 0) + (this.has('barracks2') ? 1 : 0) + (this.has('barracks3') ? 1 : 0);
+  },
+  // How many a warden heals each turn at the Mansion: one for each level of barracks.
+  barracksLevel() {
+    return ['barracks', 'barracks2', 'barracks3'].filter(k => this.has(k)).length;
   },
   loadOf(u) {
     return Math.round(HIRE[u.type].load * (this.has('warehouse') ? 1.5 : 1));
   },
   canBuild(key) {
-    return !!this.mansion && !this.has(key) && this.silver() >= BUILD[key].cost;
+    return !!this.mansion && !this.has(key) && (!BUILD[key].needs || this.has(BUILD[key].needs)) && this.silver() >= BUILD[key].cost;
   },
   build(key) {
     if (!BUILD[key] || !this.canBuild(key)) return;

@@ -62,6 +62,7 @@ Object.assign(World.prototype, {
   train(u, n) {
     if (!u || !n || u.gone || !TRAINED.has(u.type)) return;
     const before = this.skill(u), healthBefore = MAX.hero;
+    if (u.mine && this.has('yard')) n *= 1.5;
     u.xp = (u.xp || 0) + n;
     const after = this.skill(u);
     if (u.type === 'hero' && MAX.hero > healthBefore && !u.sunk) u.hull += MAX.hero - healthBefore;

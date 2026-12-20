@@ -25,6 +25,28 @@ function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16);
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0')).join('');
 }
+// Every sprite is nudged so the middle of its drawing sits on the hex centre. The nudge is measured
+// once per sprite, by drawing it on a scratch canvas and finding where the ink is.
+const UNIT_NUDGE = {};
+let measuring = false;
+function unitNudge(type, name, kind, afloat) {
+  const key = `${type}|${name}|${kind}|${!!afloat}`;
+  if (UNIT_NUDGE[key]) return UNIT_NUDGE[key];
+  let nudge = [0, 0];
+  try {
+    const c = document.createElement('canvas'), n = 120;
+    c.width = c.height = n;
+    const g = c.getContext('2d');
+    measuring = true;
+    drawUnit(g, type, n / 2, n / 2, 28, kind ? `${name}|${kind}` : name, afloat, false, false, false);
+    measuring = false;
+    const d = g.getImageData(0, 0, n, n).data;
+    let x0 = n, x1 = -1, y0 = n, y1 = -1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 >= 0) nudge = [(x0 + x1 + 1) / 2 - n / 2, (y0 + y1 + 1) / 2 - n / 2];
+  } catch (e) { measuring = false; }
+  return (UNIT_NUDGE[key] = nudge);
+}
 function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
   let kind = '';
   if (type === 'bandit' && String(name).includes('|')) [name, kind] = name.split('|');
@@ -52,6 +74,7 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
   g.save();
   g.translate(x, y);
   g.scale(s, s);
+  if (!measuring) { const [nx, ny] = unitNudge(type, name, kind, afloat); g.translate(-nx, -ny); }
   g.lineCap = 'round';
   if (type === 'wagon') {
     g.beginPath();
@@ -269,6 +292,14 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     shape('#4a4f5c', [[-6, -9], [-6, -16], [6, -16], [6, -9], [3, -9], [3, -11], [-3, -11], [-3, -9]]);
     line('#6b3f1c', 2, [[10, 12], [10, -18]]);
     shape('#c9ced4', [[8, -18], [10, -24], [12, -18]]);
+  } else if (type === 'tide raider' || type === 'tide skiff') {
+    const colour = typeof rival === 'string' ? rival : '#2e86de', big = type === 'tide raider';
+    shape('#23364d', big ? [[-18, 3], [-14, 5], [15, 5], [19, 0], [13, 14], [-12, 14]] : [[-13, 6], [14, 4], [8, 12], [-9, 12]]);
+    line(colour, 2.5, big ? [[-14, 9], [14, 9]] : [[-9, 9], [9, 9]]);
+    line('#2e1f10', 2, [[-1, 5], [-1, big ? -17 : -13]]);
+    shape(colour, big ? [[1, -16], [16, 1], [1, 3]] : [[1, -12], [12, 2], [1, 2]]);
+    shape('#f4f0e6', big ? [[-3, -11], [-13, 2], [-3, 2]] : [[-3, -8], [-9, 2], [-3, 2]]);
+    if (big) shape('#23364d', [[-1, -17], [-10, -19], [-1, -22]]);
   } else if (type === 'fort cutter') {
     const colour = typeof rival === 'string' ? rival : '#8e1b3a';
     shape('#2b2b30', [[-18, 3], [19, 1], [12, 13], [-12, 13]]);
@@ -347,6 +378,9 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     } else if (type === 'boat') {
       shape(ORANGE, [[2, -15], [15, 2], [2, 2]]); shape('#c96a12', [[-2, -10], [-11, 2], [-2, 2]]);
       shape(DARK, [[1, -20], [11, -23], [1, -26]]);
+    } else if (['hunter', 'fishing boat', 'whaler'].includes(type)) {
+      // A house's own hunters, fishers and whalers fly its colour on a pennant.
+      line('#2e1f10', 1.5, [[8, -4], [8, -16]]); shape(ORANGE, [[8, -16], [17, -13], [8, -10]]);
     }
   }
   // Your own units wear green and gold over the usual colours.

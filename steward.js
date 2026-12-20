@@ -194,8 +194,8 @@ Object.assign(World.prototype, {
         u.goal = 'the road is finished';
         this.note(`Road from ${this.nameOf(a.at)} to ${this.nameOf(b.at)} finished.`);
         this.train(u, 3);
-        this.gain('you', 3, 'you built a road', a.at);
-        this.gain('you', 3, 'you built a road', b.at);
+        this.gain('you', 1.5, 'you built a road', a.at);
+        this.gain('you', 1.5, 'you built a road', b.at);
       }
       return;
     }
@@ -224,7 +224,7 @@ Object.assign(World.prototype, {
         u.order = 'idle';
         u.goal = 'job done';
         this.train(u, 3);
-        this.gain('you', 3, 'you improved the land', u.pos);
+        this.gain('you', 1.5, 'you improved the land', u.pos);
       }
       return;
     }

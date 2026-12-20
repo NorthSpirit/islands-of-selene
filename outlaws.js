@@ -89,7 +89,7 @@ Object.assign(World.prototype, {
     if (u.order === 'house' && house) {
       if (this.distance(u.pos, house) > 1) { march(p => this.distance(p, house) <= 1); u.goal = `sneaking up on ${name}`; return; }
       if ((target.hit || 0) > this.turn) { u.goal = 'waiting for the guards to look away'; return; }
-      const purse = this.economy.at(house), take = Math.min(OUTLAW.steal, Math.max(0, purse.silver || 0));
+      const purse = this.economy.at(house), take = Math.min(this.has('strongroom') ? Math.ceil(OUTLAW.steal / 2) : OUTLAW.steal, Math.max(0, purse.silver || 0));
       purse.silver -= take;
       if (take) u.hold.silver = (u.hold.silver || 0) + take;
       let room = 3;

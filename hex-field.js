@@ -229,7 +229,7 @@ class HexField extends HTMLElement {
         if(has('workshop')){box(.5,-.52,.13,.4,'#6b4a2b');g.fillStyle='rgba(120,120,120,.6)';for(const [dx,dy,r] of [[.58,-.62,.1],[.68,-.78,.13]]){g.beginPath();g.arc(cx+dx*R,cy+dy*R,r*R,0,7);g.fill();}}
         if(has('warehouse')){box(-.84,.34,.3,.26,'#b98a4a');box(-.6,.34,.3,.26,'#a07638');box(-.72,.1,.3,.26,'#b98a4a');}
         if(has('dock')){box(.52,.48,.5,.1,'#8a5a2b');box(.62,.42,.04,.2,'#4a2c17');box(.92,.42,.04,.2,'#4a2c17');}
-        if(has('barracks')){box(.72,-.1,.04,.7,'#333');box(.76,-.1,.26,.18,TEAM.light);}
+        if(has('barracks')){box(.72,-.1,.04,.7,'#333');box(.76,-.1,.26,.18,TEAM.light);if(has('barracks2'))box(.76,.12,.26,.14,TEAM.light);if(has('barracks3'))box(.76,.32,.26,.14,TEAM.light);}
         if(has('watchtower')){box(-.96,-.62,.22,.9,'#8f8a80');triangle(cx-R*.85,cy-R*.72,R*.18,R*.24,'#5c1f37');}
       }else if(kind==='pirate cavern'){
         g.fillStyle='#4b515a';g.beginPath();g.arc(cx,cy+R*.2,R*.68,Math.PI,0);g.lineTo(cx+R*.68,cy+R*.5);g.lineTo(cx-R*.68,cy+R*.5);g.fill();
@@ -444,7 +444,7 @@ class HexField extends HTMLElement {
         const [ax,ay]=center(...u.trail[i]),[bx,by]=center(...u.trail[Math.min(i+1,u.trail.length-1)]);
         const lower=settled.has(u.pos.join(','))||structures.has(u.pos.join(','))?R*.3:0;
         // A gang sharing a hex is spread out so all of it shows.
-        const ux=ax+(bx-ax)*f+(u.gang?(u.slot%3-1)*R*.48:0),uy=ay+(by-ay)*f+lower-(u.gang&&u.slot>2?R*.5:0);
+        const ux=ax+(bx-ax)*f+(u.gang&&!u.kind?(u.slot%3-1)*R*.48:0),uy=ay+(by-ay)*f+lower-(u.gang&&!u.kind&&u.slot>2?R*.5:0);
         if(u.ghost){
           g.save();g.beginPath();g.arc(ux,uy,R*.62,0,7);g.fillStyle='rgba(225,240,255,.85)';g.fill();
           g.setLineDash([4,4]);g.lineWidth=2;g.strokeStyle='#5b7fa6';g.stroke();
@@ -777,6 +777,13 @@ class HexField extends HTMLElement {
       const [hx,hy]=center(...world.hero.pos);x=hx-c.clientWidth/z/2;y=hy-c.clientHeight/z/2;
       select(world.hero.pos);slide();
       return `Riding for ${t.what}: about ${t.turns} ${t.turns===1?'turn':'turns'} away.`;
+    };
+    // Centre the view on your hero and show his card, without sending him anywhere.
+    host.findHero=()=>{
+      if(!world||!world.hero)return 'You have no hero yet: hire one at the Mansion.';
+      const [hx,hy]=center(...world.hero.pos);x=hx-c.clientWidth/z/2;y=hy-c.clientHeight/z/2;
+      select(world.hero.pos);draw();
+      return '';
     };
     host.follow=u=>{if(!world)return;followed=followed===u?null:u;select(pick);};
     host.build=key=>{if(world){world.build(key);select(pick);draw();}};

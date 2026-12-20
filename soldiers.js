@@ -89,7 +89,8 @@ Object.assign(World.prototype, {
   // Your warden: same health and blows as the others.
   soldier(u) {
     const next = this.alive('bandit').find(b => !b.gone && this.distance(u.pos, b.pos) <= 1);
-    if ((this.home(u.pos) || (this.has('barracks') && u.pos.join(',') === this.mansion.join(','))) && u.hull < LIFE.warden) u.hull++;
+    const atMansion = this.has('barracks') && u.pos.join(',') === this.mansion.join(',');
+    if ((this.home(u.pos) || atMansion) && u.hull < LIFE.warden) u.hull = Math.min(LIFE.warden, u.hull + (atMansion ? this.barracksLevel() : 1));
     if (u.hull <= 2) u.hurt = true;
     if (u.hull >= 4) u.hurt = false;
     if (u.hurt || u.unpaid) {
