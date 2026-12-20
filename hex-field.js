@@ -697,11 +697,12 @@ class HexField extends HTMLElement {
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
     // Your own touches: the hero's name, the Mansion's name and your team colour. Saved with the game.
     host.custom={hero:'',mansion:'',colour:'',houses:{}};
-    host.customState=()=>({hero:world&&world.hero?(world.called?world.called(world.hero):world.hero.called)||'':'',mansion:world&&world.mansion?world.nameOf(world.mansion)||'Mansion':'Mansion',colour:TEAM.main,houses:world?(world.houses||[]).slice().sort((a,b)=>HOUSE_IDS.indexOf(a.id)-HOUSE_IDS.indexOf(b.id)).map(x=>({id:x.id,name:HOUSES[x.id].name,theme:HOUSES[x.id].blurb,colour:HOUSES[x.id].colour,on:x.on})):[]});
+    host.customState=()=>({hero:world&&world.hero?(world.called?world.called(world.hero):world.hero.called)||'':'',mansion:world&&world.mansion?world.nameOf(world.mansion)||'Mansion':'Mansion',colour:TEAM.main,look:{...HERO_LOOK},houses:world?(world.houses||[]).slice().sort((a,b)=>HOUSE_IDS.indexOf(a.id)-HOUSE_IDS.indexOf(b.id)).map(x=>({id:x.id,name:HOUSES[x.id].name,theme:HOUSES[x.id].blurb,colour:HOUSES[x.id].colour,on:x.on})):[]});
     host.customize=c=>{
       if(!c)return;
       Object.assign(host.custom,c);
       if(host.custom.colour)setTeam(host.custom.colour);
+      if(host.custom.look)setHeroLook(host.custom.look);
       if(world){
         if(host.custom.hero&&world.hero)world.hero.called=host.custom.hero;
         if(world.mansion)world.cell(world.mansion).name=host.custom.mansion||'Mansion';

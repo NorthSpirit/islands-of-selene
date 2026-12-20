@@ -10,6 +10,11 @@ class CustomizeDialog extends HTMLElement {
       <div class="colours"><span>Team colour</span>
         ${swatches.map(c => `<button type="button" class="swatch" data-colour="${c}" style="background:${c}" title="${c}"></button>`).join('')}
         <input type="color" name="colour" title="Pick any colour"></div>
+      <fieldset class="look"><legend>Your hero</legend>
+        <div class="lookrow"><span>Skin</span>${Object.entries(HERO_SKINS).map(([k, c]) => `<button type="button" class="dot" data-skin="${k}" style="background:${c}" title="${k}" aria-label="${k} skin"></button>`).join('')}</div>
+        <div class="lookrow"><span>Hair</span>${HERO_HAIR.map(c => `<button type="button" class="dot" data-hair="${c}" style="background:${c}" title="${c}" aria-label="hair ${c}"></button>`).join('')}<input type="color" name="hair" title="Any hair colour"></div>
+        <div class="lookrow"><span>Build</span><button type="button" class="build" data-build="male">Male</button><button type="button" class="build" data-build="female">Female</button></div>
+      </fieldset>
       <fieldset class="houses"><legend>Rival houses</legend><div class="boxes"></div>
         <small>Switch a house off and its wagons, boats, guards and bandits leave the game.</small></fieldset>
       <menu><button value="cancel" type="submit">Cancel</button><button type="button" class="reset">Back to green</button><button value="ok" type="submit" class="ok">Apply</button></menu>
@@ -19,15 +24,31 @@ class CustomizeDialog extends HTMLElement {
     this.preview = this.querySelector('canvas.preview');
     this.form.elements.colour.oninput = () => this.tint(this.form.elements.colour.value);
     for (const b of this.querySelectorAll('.swatch')) b.onclick = () => this.tint(b.dataset.colour);
+    for (const b of this.querySelectorAll('[data-skin]')) b.onclick = () => this.looks({ skin: b.dataset.skin });
+    for (const b of this.querySelectorAll('[data-hair]')) b.onclick = () => this.looks({ hair: b.dataset.hair });
+    for (const b of this.querySelectorAll('[data-build]')) b.onclick = () => this.looks({ build: b.dataset.build });
+    this.form.elements.hair.oninput = () => this.looks({ hair: this.form.elements.hair.value });
     this.querySelector('.reset').onclick = () => this.tint('#1f9d55');
     this.dialog.addEventListener('close', () => {
       if (this.dialog.returnValue === 'ok') {
         const f = this.form.elements;
         const houses = {};
         for (const box of this.querySelectorAll('.boxes input')) houses[box.dataset.house] = box.checked;
-        this.dispatchEvent(new CustomEvent('apply', { detail: { hero: f.hero.value.trim(), mansion: f.mansion.value.trim(), colour: f.colour.value, houses } }));
-      } else setTeam(this.before); // Cancelled: put the colour back.
+        this.dispatchEvent(new CustomEvent('apply', { detail: { hero: f.hero.value.trim(), mansion: f.mansion.value.trim(), colour: f.colour.value, look: { ...HERO_LOOK }, houses } }));
+      } else { setTeam(this.before); setHeroLook(this.beforeLook); } // Cancelled: put the colour and the looks back.
     });
+  }
+  // Change how the hero looks and show it at once.
+  looks(change) {
+    setHeroLook(change);
+    this.markLooks();
+    this.draw();
+  }
+  markLooks() {
+    for (const b of this.querySelectorAll('[data-skin]')) b.classList.toggle('on', b.dataset.skin === HERO_LOOK.skin);
+    for (const b of this.querySelectorAll('[data-hair]')) b.classList.toggle('on', b.dataset.hair.toLowerCase() === HERO_LOOK.hair.toLowerCase());
+    for (const b of this.querySelectorAll('[data-build]')) b.classList.toggle('on', b.dataset.build === HERO_LOOK.build);
+    this.form.elements.hair.value = HERO_LOOK.hair;
   }
   tint(colour) {
     this.form.elements.colour.value = colour;
@@ -51,6 +72,9 @@ class CustomizeDialog extends HTMLElement {
   show(state) {
     const f = this.form.elements;
     this.before = TEAM.main;
+    this.beforeLook = { ...HERO_LOOK };
+    if (state.look) setHeroLook(state.look);
+    this.markLooks();
     f.hero.value = state.hero; f.mansion.value = state.mansion; f.colour.value = state.colour;
     const boxes = this.querySelector('.boxes');
     boxes.replaceChildren();

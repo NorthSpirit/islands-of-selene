@@ -136,3 +136,10 @@ top-menu .only-small{display:none}
 @media (max-width:640px){top-menu .wide{display:none}top-menu .only-small{display:block}top-menu .purse{gap:5px;font-size:12px}top-menu .right{gap:4px}}
 @media (max-width:420px){top-menu{gap:4px;padding:5px}top-menu button{padding:6px 6px;font-size:12px}top-menu .zoom{gap:3px}top-menu .zoom button{width:28px}top-menu .purse{gap:4px;font-size:11px}top-menu .right button{padding:6px 7px}}
 top-menu .stand{cursor:pointer;text-decoration:underline dotted}
+dialog.customize fieldset.look{border:1px solid var(--edge);border-radius:3px;margin:10px 0;padding:6px 10px}
+dialog.customize fieldset.look legend{font-size:13px;font-variant:small-caps;padding:0 4px}
+dialog.customize .look .lookrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0}
+dialog.customize .look .lookrow span{width:44px;font-size:13px;font-variant:small-caps}
+dialog.customize .look .dot{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid var(--edge);cursor:pointer}
+dialog.customize .look .dot.on,dialog.customize .look .build.on{outline:3px solid #8c2f23;outline-offset:1px}
+dialog.customize .look .build{padding:5px 12px}

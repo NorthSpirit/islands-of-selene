@@ -9,6 +9,17 @@ function setTeam(hex) {
   TEAM.light = '#' + lift.map(v => v.toString(16).padStart(2, '0')).join('');
   TEAM.rgb = rgb;
 }
+// How your hero looks: skin, hair and build. The look is chosen in the Customize pop-up.
+const HERO_SKINS = { pale: '#f6dcc6', normal: '#e8b98f', olive: '#c49a62', dark: '#7b4b2e' };
+const HERO_HAIR = ['#1b1b1d', '#5a3a21', '#d9b95b', '#b5461f', '#d8d8dc'];
+const HERO_LOOK = { skin: 'normal', hair: '#5a3a21', build: 'male' };
+function setHeroLook(look) {
+  if (!look) return;
+  if (HERO_SKINS[look.skin]) HERO_LOOK.skin = look.skin;
+  if (/^#[0-9a-f]{6}$/i.test(look.hair || '')) HERO_LOOK.hair = look.hair;
+  if (look.build === 'male' || look.build === 'female') HERO_LOOK.build = look.build;
+  for (const k of Object.keys(UNIT_NUDGE)) if (k.startsWith('hero|')) delete UNIT_NUDGE[k];
+}
 // Whose side a unit is on, for shields and the information panel: [kind, colour].
 function unitFaction(u) {
   if (u.mine || u.type === 'hero') return ['mine', TEAM.light];
@@ -139,12 +150,17 @@ function drawUnit(g, type, x, y, R, name, afloat, mine, captured, rival) {
     shape(TEAM.main, [[2, -18], [16, 1], [2, 1]]);
     shape('#ffd21f', [[-2, -15], [-13, 1], [-2, 1]]);
   } else if (type === 'hero') {
-    line('#2b2b30', 3.5, [[-3, 6], [-5, 14]]);
-    line('#2b2b30', 3.5, [[3, 6], [5, 14]]);
-    shape('#12663a', [[-13, 10], [-5, -6], [2, -6], [0, 10]]);
-    shape(TEAM.main, [[-7, 9], [-4, -7], [5, -7], [8, 9]]);
-    line('#ffd21f', 2, [[-5, 2], [6, 2]]);
-    dot(0, -10, 5, '#e8b98f');
+    const skin = HERO_SKINS[HERO_LOOK.skin], hair = HERO_LOOK.hair, woman = HERO_LOOK.build === 'female';
+    if (woman) shape(hair, [[-5.5, -12], [-8, -1], [-5, 2], [5, 2], [8, -1], [5.5, -12]]); // Long hair falls behind the shoulders.
+    line('#2b2b30', woman ? 3 : 3.8, [[-3, 6], [-5, 14]]);
+    line('#2b2b30', woman ? 3 : 3.8, [[3, 6], [5, 14]]);
+    shape('#12663a', woman ? [[-14, 11], [-6, -6], [2, -6], [0, 11]] : [[-14, 10], [-7, -6], [2, -6], [0, 10]]);
+    // A man is broad in the shoulder and straight down; a woman is narrower at the shoulder and the tunic flares at the hem.
+    shape(TEAM.main, woman ? [[-4, -7], [4, -7], [3, 1], [9.5, 10], [-9.5, 10], [-3, 1]] : [[-8, 9], [-6.5, -7], [7, -7], [9, 9]]);
+    line('#ffd21f', 2, woman ? [[-3.5, 1], [4, 1]] : [[-6, 2], [7, 2]]);
+    dot(0, -10.8, 5.5, hair);
+    dot(0, -9.4, 4.7, skin);
+    if (woman) { dot(-4.6, -9, 1.6, hair); dot(4.6, -9, 1.6, hair); } else dot(0, -13.4, 3.4, hair);
     line('#e8e8e8', 3, [[10, 8], [15, -14]]);
     line('#ffd21f', 2.5, [[8, 0], [15, 2]]);
   } else if (type === 'privateer') {
