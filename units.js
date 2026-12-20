@@ -804,7 +804,7 @@ class World {
     // Smugglers are harder to spot, and pirates matter more.
     const reach = p => p.type === 'smuggler' ? (p.mine ? 2 : 4) : p.type === 'privateer' ? 10 : 14;
     const rank = p => this.distance(u.pos, p.pos) + (p.type === 'smuggler' ? 4 : 0);
-    const foes = [...this.alive('pirate ship', 'raider', 'skiff', 'smuggler'), ...this.wanted().filter(w => w.type === 'privateer'), ...this.captives()]
+    const foes = [...this.alive('pirate ship', 'raider', 'skiff', 'smuggler', 'tide raider', 'tide skiff'), ...this.wanted().filter(w => w.type === 'privateer'), ...this.captives()]
       .filter(p => exposed(p) && this.distance(u.pos, p.pos) <= reach(p))
       .sort((a, b) => rank(a) - rank(b));
     for (const foe of foes) {
@@ -813,7 +813,7 @@ class World {
       if (!route.length && !close(u.pos)) continue;
       for (let i = 0, n = this.pace(u, SPEED[u.type]); i < n && route.length; i++) this.move(u, route.shift());
       u.path = [];
-      u.goal = foe.captor ? `chasing the captured ${foe.name}` : foe.type === 'smuggler' ? 'chasing a smuggler' : `chasing the pirate ${foe.name}`;
+      u.goal = foe.captor ? `chasing the captured ${foe.name}` : foe.type === 'smuggler' ? 'chasing a smuggler' : `chasing ${foe.house ? foe.name.replace(/[()]/g, '') : 'the pirate ' + foe.name}`;
       if (close(u.pos)) {
         if (foe.captor) this.retake(u, foe);
         else if (foe.type === 'smuggler') this.seize(u, foe);
@@ -839,16 +839,19 @@ class World {
       guard.hull -= HIT;
       if (guard.type === 'escort') guard.slow = (guard.slow || 0) + 1; // Guard ships shrug it off.
     }
-    guard.goal = `fighting the pirate ${pirate.name}`;
+    guard.goal = `fighting ${pirate.house ? pirate.name.replace(/[()]/g, '') : 'the pirate ' + pirate.name}`;
     pirate.goal = `fighting the guardian ${guard.name}`;
     if (pirate.hull <= 0) {
       for (const good of Object.keys(pirate.hold)) this.economy.move(pirate.hold, guard.hold, good, pirate.hold[good]);
       this.sink(pirate);
-      guard.goal = `sank the pirate ${pirate.name}`;
+      guard.goal = `sank ${pirate.house ? pirate.name.replace(/[()]/g, '') : 'the pirate ' + pirate.name}`;
+      // A house whose ships are sunk loses face, a little more when it was your side that did it.
+      const owner = pirate.house && HOUSES[pirate.house];
+      if (owner && !owner.closed) this.gain(owner.key, guard.mine ? -3 : -1.5, 'its ship was sunk by the guardians', pirate.pos);
     }
     if (guard.hull <= 0) {
       // A convoy escort is taken over, not sunk.
-      if (guard.type === 'escort' && pirate.hull > 0 && pirate.type !== 'skiff' && !pirate.mine) this.capture(guard, pirate); // Yours take no prizes.
+      if (guard.type === 'escort' && pirate.hull > 0 && pirate.type !== 'skiff' && !pirate.mine) pirate.house ? this.turncoat(guard, pirate) : this.capture(guard, pirate); // Yours take no prizes.
       else this.sink(guard);
     }
   }

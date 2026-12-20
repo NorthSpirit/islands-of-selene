@@ -108,7 +108,7 @@ Object.assign(World.prototype, {
       return;
     }
     const exposed = p => !p.sunk && !p.gone && p.pos.join(',') !== p.berth.join(',');
-    const foes = [...this.alive('pirate ship', 'raider', 'skiff').filter(exposed), ...this.wanted().filter(w => w.type === 'privateer' && exposed(w)), ...(ch.captor ? [ch] : [])]
+    const foes = [...this.alive('pirate ship', 'raider', 'skiff', 'tide raider', 'tide skiff').filter(exposed), ...this.wanted().filter(w => w.type === 'privateer' && exposed(w)), ...(ch.captor ? [ch] : [])]
       .filter(p => this.distance(ch.pos, p.pos) <= 6 || this.distance(u.pos, p.pos) <= 3)
       .sort((a, b) => this.distance(u.pos, a.pos) - this.distance(u.pos, b.pos));
     for (const foe of foes) {

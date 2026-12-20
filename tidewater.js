@@ -1,7 +1,7 @@
 // Tidewater House's fleet. Two raiders lie off the harbours nearest your Mansion and stop your boats as they pass
 // (nobody is hurt, but a held-up boat loses its turns); a fast skiff harasses your ships a little further out.
 // None of them touch anyone else.
-const BLOCKADE = { reach: 8, patrol: 2, hit: .4, speed: 4, halt: 2, immune: 4, ports: 3 };
+const BLOCKADE = { maxSkiffs: 3,  reach: 8, patrol: 2, hit: .4, speed: 4, halt: 2, immune: 4, ports: 3 };
 
 Object.assign(World.prototype, {
   tideFleet(h) {
@@ -50,6 +50,17 @@ Object.assign(World.prototype, {
     if (this.distance(u.pos, u.berth) > BLOCKADE.patrol) { this.tideStep(u, p => this.distance(p, u.berth) <= 1); return; }
     const open = this.water(u.pos).filter(p => this.distance(p, u.berth) <= BLOCKADE.patrol);
     if (open.length && Math.random() < .4) this.move(u, this.pick(open));
+  },
+  // Tidewater does not sell its catch back to a cavern: an escort it beats is pressed into its own service as a skiff.
+  turncoat(ship, raider) {
+    const house = this.houseById(raider.house);
+    const skiffs = this.units.filter(u => u.type === 'tide skiff' && !u.gone).length;
+    if (!house || !house.on || skiffs >= BLOCKADE.maxSkiffs) { this.sink(ship); return; }
+    this.note(`Tidewater's ${raider.name.replace(/[()]/g, '')} has taken the ${ship.type} ${ship.name}: it now sails as a Tidewater skiff.`);
+    delete ship.charge;
+    Object.assign(ship, { type: 'tide skiff', rival: true, house: raider.house, name: '(Tidewater skiff)', hold: {}, berth: raider.berth, hull: MAX['tide skiff'],
+      path: [], away: 0, task: null, sunk: 0, goal: 'on watch' });
+    raider.goal = 'took an escort for Tidewater';
   },
   tideStep(u, goal) {
     const route = this.path(u.pos, goal, p => this.water(p));

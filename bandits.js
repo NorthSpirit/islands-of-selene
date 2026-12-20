@@ -284,6 +284,9 @@ Object.assign(World.prototype, {
     victim.hull--;
     if (victim.hull > 0) return;
     if (victim.type !== 'bandit') {
+      // Beating a house's armed men is remembered, by that house's friends at least.
+      const owner = victim.house && (attacker.mine || attacker === this.hero) && HOUSES[victim.house];
+      if (owner && !owner.closed) this.gain(owner.key, -3, `its ${victim.type.replace('tide ', '').replace('fort ', '')} was beaten by your side`, victim.pos);
       this.sink(victim); // Wagons and wardens set out again from home later.
       victim.job = null;
       return;

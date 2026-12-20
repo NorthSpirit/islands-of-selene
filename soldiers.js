@@ -141,13 +141,13 @@ Object.assign(World.prototype, {
       return;
     }
     const post = this.anchor(u);
-    const foes = [...this.alive('pirate ship', 'raider', 'skiff'), ...this.captives()]
+    const foes = [...this.alive('pirate ship', 'raider', 'skiff', 'tide raider', 'tide skiff'), ...this.captives()]
       .filter(p => !p.sunk && !p.gone && p.pos.join(',') !== (p.captor ? p.captor.berth : p.berth).join(',') && this.distance(post.pos, p.pos) <= post.reach)
       .sort((a, b) => this.distance(u.pos, a.pos) - this.distance(u.pos, b.pos));
     for (const foe of foes) {
       const close = p => this.distance(p, foe.pos) <= 1;
       if (!close(u.pos) && !sail(close)) continue;
-      u.goal = `chasing the pirate ${foe.name}`;
+      u.goal = `chasing ${foe.house ? foe.name.replace(/[()]/g, '') : 'the pirate ' + foe.name}`;
       if (close(u.pos)) foe.captor ? this.retake(u, foe) : this.battle(u, foe);
       return;
     }
@@ -201,17 +201,22 @@ Object.assign(World.prototype, {
   heroLine() {
     const h = this.hero;
     if (h.sunk) return `Your hero fell, and returns in ${h.sunk} turns.`;
-    const name = f => f.gang ? `the ${f.gang}` : `the pirate ${f.name}`;
+    const name = f => f.gang ? `the ${f.gang}` : f.house ? `${f.name.replace(/[()]/g, '')}` : `${f.house ? f.name.replace(/[()]/g, '') : 'the pirate ' + f.name}`;
     const here = this.heroTargets(h.pos), there = h.dest ? this.heroTargets(h.dest) : [];
     const fight = here.length ? ` He will fight ${name(here[0])}${here.length > 1 ? ' (the most hurt of those beside him)' : ''} at the end of the turn.`
       : there.length ? ` On arrival he will fight ${name(there[0])}${there.length > 1 ? ' (the most hurt of those beside him)' : ''}.`
-      : ' Nobody beside him to fight. He attacks bandits, and at sea pirates, that are next to him when the turn ends, and never in a town.';
+      : ' Nobody beside him to fight. He attacks bandits, and at sea pirates, that are next to him when the turn ends, along with the armed men and ships of Greywall and Tidewater, and never in a town.';
     return `Your hero: ${h.points / 2} moves left, health ${h.hull}/${MAX.hero}, ${h.goal}.${fight} ${this.docked(h.pos) ? ` A hired cutter from here takes him to any other harbour for ${PASSAGE.price} silver: tap a hex beside one.` : ''} Roads halve the cost of riding. Tap a hexagon to send him there, or tap him again to let go.`;
   },
   // Whoever the hero would fight if he ended the turn standing on this hex.
+  // The rival houses' armed units, which the hero may fight too: Greywall's guards on land, and at sea Greywall's cutters and Tidewater's raiders and skiff.
+  houseFoes(sea) {
+    return this.alive(...(sea ? ['fort cutter', 'tide raider', 'tide skiff'] : ['fort guard'])).filter(f => !f.gone && !f.sunk);
+  },
   heroTargets(p) {
     const near = o => this.distance(p, o.pos) <= 1;
     return [
+      ...(this.home(p) ? [] : this.houseFoes(this.isWater(p)).filter(near).sort((a, b) => a.hull - b.hull)),
       ...(this.home(p) ? [] : this.alive('bandit').filter(b => !b.gone && near(b)).sort((a, b) => a.hull - b.hull)),
       ...(this.isWater(p) ? this.alive('pirate ship', 'raider', 'skiff').filter(f => !f.sunk && !f.gone && f.pos.join(',') !== f.berth.join(',') && near(f)).sort((a, b) => a.hull - b.hull) : []),
     ];
@@ -311,10 +316,20 @@ Object.assign(World.prototype, {
         if (foe && Math.random() < HERO_FIGHT.hit + HERO_FIGHT.hitPerLevel * (level - 1)) this.wound(foe, h);
       }
     }
+    // The houses' armed units, fought like bandits: blow for blow, the most hurt first.
+    if (!this.home(h.pos)) {
+      const level = this.skill(h);
+      for (let i = 0; i < (level >= HERO_FIGHT.twoBlows ? 2 : 1); i++) {
+        const foe = this.houseFoes(this.isWater(h.pos)).filter(beside).sort(weakest)[0];
+        if (!foe) break;
+        h.goal = `fighting ${foe.name.replace(/[()]/g, '')}`;
+        if (Math.random() < HERO_FIGHT.hit + HERO_FIGHT.hitPerLevel * (level - 1)) this.wound(foe, h);
+      }
+    }
     const pirate = this.isWater(h.pos) && this.alive('pirate ship', 'raider', 'skiff')
       .filter(p => !p.sunk && !p.gone && p.pos.join(',') !== p.berth.join(',') && beside(p)).sort(weakest)[0];
     if (pirate) {
-      h.goal = `fighting the pirate ${pirate.name}`;
+      h.goal = `fighting ${pirate.house ? pirate.name.replace(/[()]/g, '') : 'the pirate ' + pirate.name}`;
       if (Math.random() < FIGHT.hit) pirate.hull -= HIT;
       if (pirate.hull <= 0) {
         for (const good of Object.keys(pirate.hold)) this.economy.move(pirate.hold, h.hold, good, pirate.hold[good]);

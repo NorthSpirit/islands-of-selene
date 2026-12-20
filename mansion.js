@@ -97,7 +97,7 @@ Object.assign(World.prototype, {
   // Bandits and pirates close enough for the watchtower to see.
   sights() {
     if (!this.has('watchtower') || !this.mansion) return [];
-    return [...this.alive('bandit'), ...this.alive('pirate ship', 'raider', 'skiff')]
+    return [...this.alive('bandit'), ...this.alive('pirate ship', 'raider', 'skiff', 'tide raider', 'tide skiff')]
       .filter(u => !u.gone && !u.sunk && !u.away && this.distance(u.pos, this.mansion) <= SIGHT
         && u.pos.join(',') !== (u.berth || []).join(','));
   },
